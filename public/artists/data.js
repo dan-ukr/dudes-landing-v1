@@ -10,7 +10,7 @@ const MIN_PEOPLE = 20;
 
 const SAMPLE = {
   scannedAt: '2 Dec 2026',
-  track: { title: 'Sample track', artist: 'An indie-pop track, 2023', year: 2023, source: 'link' }, // source 'link' = scanned from a link (30-s preview)
+  track: { title: 'Sample track', artist: 'An indie-pop track, 2019', year: 2023, source: 'link' }, // source 'link' = scanned from a link (30-s preview)
 
   base: { // real
     analysedTracks: 39804, catalogueTracks: 93896,
