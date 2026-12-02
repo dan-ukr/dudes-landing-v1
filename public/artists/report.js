@@ -1,7 +1,9 @@
 // @ts-nocheck  (plain browser script with globals from data.js; not part of the TS build)
-/* Renders the sample report from data.js — shared by / (preview) and /sample on artists.somedudes.xyz. */
+/* Renders a report — shared by / (preview), /sample (the sample in data.js) and /app (a real report from the API,
+ * same shape: see musicdude/.superpowers/sdd/artists-web/stage2-contract.md). render(el, { report }) switches the
+ * data; without `report` it draws the sample. */
 (function () {
-  const S = SAMPLE;
+  let S = SAMPLE, MAP = SOUND_MAP, MIN = MIN_PEOPLE, real = false; // real = a customer's report, not the sample
   const CC = ['FR', 'IT', 'ES'];
   const CNAME = { FR: 'France', IT: 'Italy', ES: 'Spain' };
   const fmt = n => n.toLocaleString('en-GB');
@@ -10,23 +12,32 @@
   const fmtK = n => (n / 1000).toFixed(1) + 'k'; // 39804 -> "39.8k"
   const ph = t => `<span class="ph" title="Illustrative, not measured for this track">${t || 'example'}</span>`;
   const LOGO = '/artists/logo.png';
-  const totalLib = CC.reduce((a, c) => a + S.base.libraries[c], 0);
+  const totalLib = () => CC.reduce((a, c) => a + S.base.libraries[c], 0);
+  const analysed = () => real ? S.base.analysedTracks : stats.tracksAnalysed;
+  // A real report sends { locked: 'upload' | 'pro' | 'soon' } for a section it can't fill; the section is still drawn,
+  // greyed, with the sample's illustration underneath (as the approved dashboard does for link scans).
+  const lockOf = k => S[k] && S[k].locked;
+  const orSample = k => lockOf(k) ? SAMPLE[k] : S[k];
+  const LOCK_TEXT = { upload: 'Upload the file to unlock', pro: 'Comes with Pro', soon: 'Coming soon' };
+  const tempoWord = pct => pct < 35 ? 'laid-back' : pct > 65 ? 'driving' : 'mid-tempo';
+  const x1 = v => typeof v === 'number' ? v.toFixed(1) + '×' : '–';
 
-  /* A report section: title column + content column. plan = which plan includes it. */
+  /* A report section: title column + content column. locked: true / 'upload' | 'pro' | 'soon'. */
   function sec(id, title, lead, meta, body, locked) {
+    const lock = locked === true ? LOCK_TEXT.upload : LOCK_TEXT[locked];
     return `<section class="rs${locked ? ' locked' : ''}" id="${id}"><div class="rs-side"><h3>${title}</h3>${lead ? `<p>${lead}</p>` : ''}
-      ${meta ? `<div class="rs-meta">${meta}</div>` : ''}${locked ? '<p class="lock">Upload the file to unlock</p>' : ''}</div>
+      ${meta ? `<div class="rs-meta">${meta}</div>` : ''}${locked ? `<p class="lock">${lock}</p>` : ''}</div>
       <div class="rs-body"${locked ? ' aria-disabled="true"' : ''}>${body}</div></section>`;
   }
   const thin = (where, extra) => `<div class="thin"><strong>Not enough listeners yet in ${where}.</strong>
-    This grows as MusicDude grows. We show a group once it has at least ${MIN_PEOPLE} people${extra ? '. ' + extra : '.'}</div>`;
+    This grows as MusicDude grows. We show a group once it has at least ${MIN} people${extra ? '. ' + extra : '.'}</div>`;
   const tabs = (id, items, sel) => `<div class="tabs" role="tablist" data-tabs="${id}">${items.map(([k, l]) =>
     `<button role="tab" aria-selected="${k === sel}" data-k="${k}">${l}</button>`).join('')}<span class="ink"></span></div>`;
   const bar = (label, share, shown, scale = 1) => `<div class="bar"><span class="t">${esc(label)}</span><span class="track"><i style="width:${Math.min(100, share * scale)}%"></i></span><span class="v">${shown}</span></div>`;
 
   /* ── Sound map (real: PCA of the audio vectors) ── */
   function soundMap({ annotate = false, ripple = false, W = 600, H = 400 } = {}) {
-    const M = SOUND_MAP, P = 12, [ux, uy] = M.you;
+    const M = MAP, P = 12, [ux, uy] = M.you, marks = (M.labels || []).filter(([i]) => M.near[i]);
     const x = v => P + v * (W - 2 * P), y = v => P + v * (H - 2 * P);
     const d = ([a, b]) => Math.hypot(a - ux, b - uy);
     const dot = (p, r, fill, op) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${r}" fill="${fill}"${op ? ` fill-opacity="${op}"` : ''}${ripple ? ` style="animation-delay:${(d(p) * 1.6).toFixed(2)}s"` : ''}/>`;
@@ -34,40 +45,43 @@
     const yx = x(ux), yy = y(uy);
     s += `<circle cx="${yx}" cy="${yy}" r="12" fill="none" stroke="#F2C46D" stroke-width="1.5"${ripple ? ' class="me" style="animation-delay:0s"' : ''}/><circle cx="${yx}" cy="${yy}" r="5" fill="#F2C46D"/>`;
     if (annotate) {
-      const marks = [[0, 'Annalisa'], [10, 'Aitana'], [9, 'Alice et Moi'], [3, 'Chlöe Howl']];
-      const lx = yx + 150;
+      const lx = Math.min(yx + 150, W - 140);
       marks.forEach(([i, name], k) => {
-        const p = M.near[i], px = x(p[0]), py = y(p[1]), ly = yy - 120 + k * 30;
+        const p = M.near[i], px = x(p[0]), py = y(p[1]), ly = Math.max(16, Math.min(H - 110, yy - 120)) + k * 30;
         s += `<line x1="${px}" y1="${py}" x2="${lx - 6}" y2="${ly - 4}" stroke="#7F91AE" stroke-width=".75"/><circle cx="${px}" cy="${py}" r="3.2" fill="#59C7FF"/>
           <text x="${lx}" y="${ly}" fill="#A6B4CB" font-size="13" font-family="Inter, sans-serif" paint-order="stroke" stroke="#080B12" stroke-width="4">${esc(name)}</text>`;
       });
       s += `<text x="${yx}" y="${yy + 34}" fill="#F2C46D" font-size="14" font-weight="600" text-anchor="middle" font-family="Inter, sans-serif" paint-order="stroke" stroke="#080B12" stroke-width="5">Your track</text>`;
     }
-    return `<svg class="chart${ripple ? ' ripple' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sound map: your track sits in a dense cluster of similar-sounding tracks, next to Annalisa, Aitana, Alice et Moi and Chlöe Howl">${s}</svg>`;
+    return `<svg class="chart${ripple ? ' ripple' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sound map: your track sits in a dense cluster of similar-sounding tracks${marks.length ? ', next to ' + esc(marks.map(m => m[1]).join(', ').replace(/, ([^,]*)$/, ' and $1')) : ''}">${s}</svg>`;
   }
   const mapLegend = `<div class="legend"><span><i style="background:#F2C46D"></i>Your track</span><span><i style="background:#59C7FF"></i>Its 300 closest sound-alikes</span><span><i style="background:#2D3A50"></i>A sample of everything else</span></div>`;
 
   /* ── Core ── */
   function profile() {
-    const p = S.profile;
-    const figs = [['Mood', p.mood, p.moodNote], ['Energy', p.energy, 'a full, driving mix'], ['Brightness', p.brightness.toFixed(2), `brighter than ${p.brightnessPct}% of tracks`],
-      ['Tempo', `${p.bpm} BPM`, `laid-back; faster than only ${p.tempoPct}%`], ['Era feel', '2020s', `${p.era.split[0][1]}% of its closest sound-alikes are from the 2020s`], ['Key', p.key, 'from the preview']];
-    return sec('sec-profile', 'Sound profile', 'Read from the audio itself, not from tags or playlists.', `Compared with ${fmtK(stats.tracksAnalysed)} analysed tracks. Free.`,
+    const p = S.profile, era = (p.era && p.era.split && p.era.split[0]) || null;
+    const energyNote = { High: 'a full, driving mix', Medium: 'a balanced mix', Low: 'a sparse, gentle mix' }[p.energy] || '';
+    const tempoNote = p.tempoPct < 35 ? `laid-back; faster than only ${p.tempoPct}%` : `${tempoWord(p.tempoPct)}; faster than ${p.tempoPct}%`;
+    const figs = [['Mood', esc(p.mood), esc(p.moodNote || '')], ['Energy', esc(p.energy), energyNote], ['Brightness', p.brightness.toFixed(2), `brighter than ${p.brightnessPct}% of tracks`],
+      ['Tempo', `${p.bpm} BPM`, tempoNote], ['Era feel', era ? esc(era[0]) : '–', era ? `${era[1]}% of its closest sound-alikes are from the ${esc(era[0])}` : 'not enough dated sound-alikes'],
+      ['Key', p.key ? esc(p.key) : '–', p.key ? 'from the preview' : 'not clear in the preview']];
+    return sec('sec-profile', 'Sound profile', 'Read from the audio itself, not from tags or playlists.', `Compared with ${fmtK(analysed())} analysed tracks. Free.`,
       `<dl class="figs">${figs.map(([l, v, n]) => `<div class="fig"><dt>${l}</dt><dd class="num">${v}</dd><small>${n}</small></div>`).join('')}</dl>
-       <div><p class="small slate" style="margin-bottom:12px">How its closest sound-alikes are tagged</p>
-         <div class="bars">${p.tags.map(([t, n]) => bar(t, n / p.neighbours * 100, Math.round(n / p.neighbours * 100) + '%', 4)).join('')}</div></div>`);
+       ${p.tags.length ? `<div><p class="small slate" style="margin-bottom:12px">How its closest sound-alikes are tagged</p>
+         <div class="bars">${p.tags.map(([t, n]) => bar(t, n / p.neighbours * 100, Math.round(n / p.neighbours * 100) + '%', 4)).join('')}</div></div>` : ''}`);
   }
   function market(opts = {}) {
     const m = S.market;
     const lanes = m.lanes.map(([g, , , i]) => {
       const w = Math.min(Math.abs(i - 1) * 50, 50);
-      return `<div class="lane"><span>${g}</span><span class="axis"><i class="${i >= 1 ? 'open' : 'crowd'}" style="width:${w}%"></i></span><span class="v">${i.toFixed(2)}×</span></div>`;
+      return `<div class="lane"><span>${esc(g)}</span><span class="axis"><i class="${i >= 1 ? 'open' : 'crowd'}" style="width:${w}%"></i></span><span class="v">${i.toFixed(2)}×</span></div>`;
     }).join('');
+    const expected = (m.expectedPct ?? 5).toFixed(1);
     return sec('sec-market', 'Market position', 'Where your track sits, how busy that spot is, and how it fits what people in France, Italy and Spain keep.',
-      `${fmtK(stats.tracksAnalysed)} tracks; libraries of ${totalLib} people in FR, IT and ES. Summary free, details in the full report.`,
+      `${fmtK(analysed())} tracks; libraries of ${totalLib()} people in FR, IT and ES. Summary free, details in the full report.`,
       `${opts.summary ? '<p class="slate">Your track on the sound map is at the top of this page.</p>' : `<div>${soundMap({ annotate: true })}${mapLegend}</div>`}
-       <div class="fitrow">${m.fit.map(f => `<div><div class="x${f.index < .8 ? ' lo' : ''}">${f.index.toFixed(1)}×</div><div class="c">${CNAME[f.cc]}</div>
-         <p>${f.share}% of their tracks sound like yours, against 5.0% expected. ${f.of} people.</p></div>`).join('')}</div>
+       <div class="fitrow">${m.fit.map(f => `<div><div class="x${f.index === null || f.index < .8 ? ' lo' : ''}">${x1(f.index)}</div><div class="c">${CNAME[f.cc]}</div>
+         <p>${f.index === null ? `Not enough listeners yet: ${f.of} people, we need ${MIN}.` : `${f.share}% of their tracks sound like yours, against ${expected}% expected. ${f.of} people.`}</p></div>`).join('')}</div>
        ${opts.summary ? '' : `<div><h4 style="margin-bottom:12px">Closest by sound</h4><ul class="rows">${m.closest.slice(0, 6).map(([a, t, s]) =>
          `<li><span class="grow"><span class="t1">${esc(a)}</span> <span class="t2">${esc(t)}</span></span><span class="end">${Math.round(s * 100)}% alike</span></li>`).join('')}</ul></div>
        <div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="fig"><dt>Crowding</dt><dd>Busier than ${m.crowdPct}%</dd>
@@ -76,7 +90,7 @@
   }
   function countryPane(cc) {
     const c = S.countries[cc];
-    if (c.segment < MIN_PEOPLE) return thin(c.name);
+    if (c.segment < MIN || !c.artists.length) return thin(c.name);
     return `<div class="pane"><div class="bars">${c.artists.map(([a, n]) => bar(a, n / c.segment * 100, Math.round(n / c.segment * 100) + '%', 3)).join('')}</div>
       <p class="micro" style="margin-top:12px">Share of the ${c.segment} people in ${c.name} who keep your sound and play each artist. Artists with fewer than 3 are left out.</p></div>`;
   }
@@ -93,29 +107,31 @@
       const t = S.profile.bpm - r.bpm, b = -r.dBright;
       const tempo = Math.abs(t) < 3 ? 'same tempo' : `${Math.abs(t)} BPM ${t > 0 ? 'faster' : 'slower'}`;
       const bright = Math.abs(b) < .05 ? 'just as bright' : b > 0 ? 'brighter' : 'darker';
-      return `Yours is ${tempo}, ${bright}, same ${r.mood.toLowerCase()} mood.`;
+      const mood = !r.mood ? '' : r.mood === S.profile.mood ? `, same ${esc(r.mood.toLowerCase())} mood` : `; theirs is ${esc(r.mood.toLowerCase())}`;
+      return `Yours is ${tempo}, ${bright}${mood}.`;
     };
-    return sec('sec-idols', 'Sound like your idols?', 'Add up to 3 reference tracks. We say how close you are and what differs.', 'Closeness, tempo and brightness from the audio.',
-      `<ul class="rows">${S.idols.refs.map(r => `<li style="align-items:center"><span class="grow"><span class="t1">${esc(r.artist)}</span> <span class="t2">${esc(r.title)}</span>
-        <div class="small slate">${diff(r)}</div></span><span style="font:700 1.75rem/1 var(--display)" class="num">${Math.round(r.sim * 100)}%</span></li>`).join('')}</ul>
-       <div><button class="textlink" data-toast="Not in the sample. Available at launch.">Change reference tracks</button></div>`);
+    const refs = S.idols.refs;
+    return sec('sec-idols', 'Sound like your idols?', real ? 'The best-known tracks closest to yours. We say how close you are and what differs.' : 'Add up to 3 reference tracks. We say how close you are and what differs.', 'Closeness, tempo and brightness from the audio.',
+      `${refs.length ? `<ul class="rows">${refs.map(r => `<li style="align-items:center"><span class="grow"><span class="t1">${esc(r.artist)}</span> <span class="t2">${esc(r.title)}</span>
+        <div class="small slate">${diff(r)}</div></span><span style="font:700 1.75rem/1 var(--display)" class="num">${Math.round(r.sim * 100)}%</span></li>`).join('')}</ul>` : '<p class="slate">No well-known track is close enough to compare yet.</p>'}
+       <div><button class="textlink" data-toast="${real ? 'Picking your own reference tracks comes soon.' : 'Not in the sample. Available at launch.'}">Change reference tracks</button></div>`);
   }
 
   /* ── Actions ── */
   const linkScan = () => S.track.source === 'link';
   function mix() {
-    const m = S.mix, sp = m.targets[0];
+    const m = orSample('mix'), sp = m.targets[0];
     return sec('sec-mix', 'Mix check', 'Loudness, dynamics and brightness against the tracks that sound like yours.', `Needs an uploaded file. ${ph()}`,
       `<dl class="figs">
         <div class="fig"><dt>Loudness</dt><dd class="num">${m.lufs} LUFS</dd><small>sound-alikes: ${m.alikeLufs} LUFS</small></div>
         <div class="fig"><dt>Dynamics</dt><dd class="num">${m.plr} dB</dd><small>sound-alikes: ${m.alikePlr} dB; you have more room to breathe</small></div>
         <div class="fig"><dt>Brightness</dt><dd class="num">${m.centroid} kHz</dd><small>sound-alikes: ${m.alikeCentroid} kHz; a touch darker</small></div></dl>
        <p style="max-width:38rem">Spotify will turn you down by about <b class="num">${Math.round(sp[1] - m.lufs) * -1} dB</b>, and your sound-alikes by more, so you won't sound quieter next to them. No need to push the master harder.</p>
-       <ul class="rows">${m.targets.map(([n, t]) => `<li><span class="grow">${n}</span><span class="end">plays at ${t} LUFS, turns you down ${(m.lufs - t).toFixed(1)} dB</span></li>`).join('')}</ul>`, linkScan());
+       <ul class="rows">${m.targets.map(([n, t]) => `<li><span class="grow">${n}</span><span class="end">plays at ${t} LUFS, turns you down ${(m.lufs - t).toFixed(1)} dB</span></li>`).join('')}</ul>`, lockOf('mix') || linkScan());
   }
   function waveSvg() {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const D = S.durationSec, h = S.hook, W = 860, H = 140, bw = W / D;
+    const h = orSample('hook'), D = lockOf('hook') ? SAMPLE.durationSec : S.durationSec, W = 860, H = 140, bw = W / D;
     const env = t => t < 10 ? .3 : t < 38 ? .5 : t < 55 ? .8 : t < 72 ? .55 : t < 91 ? .95 : t < 110 ? .45 : t < 128 ? .55 : t < 146 ? .9 : .6 - (t - 146) / 26 * .4;
     let s = '';
     for (let t = 0; t < D; t++) {
@@ -129,29 +145,30 @@
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="Waveform with the hook from ${mmss(h.start)} to ${mmss(h.end)} highlighted">${s}</svg>`;
   }
   function hook() {
-    const h = S.hook;
+    const h = orSample('hook');
     return sec('sec-hook', 'Hook finder', 'The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.', `A link gives us the 30-second preview; an upload gives the full track. ${ph('timestamps')}`,
       `<div><div class="stamp">${mmss(h.start)}–${mmss(h.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${h.why}</p></div>
        ${waveSvg()}
-       <p class="small slate">Use ${mmss(h.start)}–${mmss(h.end)} for TikTok and Reels. Second choices: ${h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' and ')}.</p>`, linkScan());
+       <p class="small slate">Use ${mmss(h.start)}–${mmss(h.end)} for TikTok and Reels. Second choices: ${h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' and ')}.</p>`, lockOf('hook') || linkScan());
   }
   function single() {
-    const rows = S.single, score = r => CC.reduce((a, c) => a + r.fit[c], 0) - r.crowd / 100;
+    const rows = orSample('single'), score = r => CC.reduce((a, c) => a + r.fit[c], 0) - r.crowd / 100;
     const best = rows.reduce((b, r) => score(r) > score(b) ? r : b, rows[0]);
     const cell = v => `<span class="${v >= 1.2 ? 'hi' : v < .8 ? 'lo' : ''}">${v.toFixed(1)}×</span>`;
-    return sec('sec-single', 'Which song should be my single?', 'Upload 2–5 demos. Each uses one track from your plan. We compare them market by market.', 'Demo 1 is the real scan; the other two are placeholders.',
+    return sec('sec-single', 'Which song should be my single?', 'Upload 2–5 demos. Each uses one track from your plan. We compare them market by market.', lockOf('single') ? `Needs uploaded files. ${ph()}` : 'Demo 1 is the real scan; the other two are placeholders.',
       `<div class="tablewrap"><table class="cmp"><thead><tr><th>Track</th><th>Mood</th><th>BPM</th><th>France</th><th>Italy</th><th>Spain</th><th>Crowding</th></tr></thead><tbody>
        ${rows.map(r => `<tr class="${r === best ? 'pick' : ''}"><td><b>${esc(r.name)}</b> <span class="muted small">${r.note}</span>${r.real ? '' : ' ' + ph()}</td><td>${r.mood}</td><td>${r.bpm}</td>
          ${CC.map(c => `<td>${cell(r.fit[c])}</td>`).join('')}<td>${r.crowd}%</td></tr>`).join('')}</tbody></table></div>
        <p style="max-width:40rem">Lead with <b>${esc(best.name)}</b>: twice the expected pull in France and solid in Spain. Keep <b>Night Bus</b> for Italy, where it fits best and its spot is least crowded.</p>
-       <div><button class="textlink" data-toast="Not in the sample. Available at launch.">Upload demos</button></div>`);
+       <div><button class="textlink" data-toast="Not in the sample. Available at launch.">Upload demos</button></div>`, lockOf('single'));
   }
   function playlistsPane(cc) {
+    if (!S.playlists[cc] || !S.playlists[cc].length) return `<div class="thin pane"><strong>No public playlist in ${CNAME[cc]} carries this sound yet.</strong> We look again every time you redo the report.</div>`;
     return `<ul class="rows pane">${S.playlists[cc].map(p => `<li><span class="grow"><a class="t1" href="https://www.deezer.com/playlist/${p.id}" target="_blank" rel="noopener">${esc(p.title)}</a>
       <div class="t2">${esc(p.by)}. ${p.match} of its ${p.of} tracks share your sound.</div></span><span class="end">${fmt(p.fans)} fans</span></li>`).join('')}</ul>`;
   }
   function playlists() {
-    return sec('sec-playlists', 'Playlists to pitch', 'Public playlists that already carry your sound, biggest audience first.', 'Deezer public playlists, 282 checked. Found through French, Italian and Spanish searches; Deezer doesn’t publish a playlist’s country.',
+    return sec('sec-playlists', 'Playlists to pitch', 'Public playlists that already carry your sound, biggest audience first.', `Deezer public playlists, ${fmt(S.playlists.checked ?? 282)} checked. Found through French, Italian and Spanish searches; Deezer doesn’t publish a playlist’s country.`,
       `${tabs('pl', CC.map(c => [c, CNAME[c]]), 'FR')}<div data-pane="pl">${playlistsPane('FR')}</div>`);
   }
   function pitch() {
@@ -162,33 +179,44 @@
   }
   function plan() {
     const P = S.plan;
-    return sec('sec-plan', 'Release plan', 'Four weeks, from first pitch to the week after release.', 'Budget split follows your market fit; posting times follow when MusicDude listeners listen (24 people).',
-      `<div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="fig"><dt>Release</dt><dd>${P.releaseDay.split(',')[0]}</dd><small>${P.releaseDay.split(',')[1].trim()}, when new-music lists refresh</small></div>
+    return sec('sec-plan', 'Release plan', 'Four weeks, from first pitch to the week after release.', `Budget split follows your market fit; posting times follow when MusicDude listeners listen (${S.fan.peaksFrom ?? S.base.livePeople} people).`,
+      `<div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="fig"><dt>Release</dt><dd>${esc(P.releaseDay.split(',')[0])}</dd><small>${esc((P.releaseDay.split(',')[1] || '').trim())}, when new-music lists refresh</small></div>
          <div class="fig"><dt>Ad budget</dt><div class="split" style="margin:14px 0 10px">${P.budget.map(([, v]) => `<i style="flex:${v}"></i>`).join('')}</div>
            <small>${P.budget.map(([c, v]) => `${CNAME[c]} ${v}%`).join(', ')}</small></div></div>
        <ol class="timeline">${P.weeks.map(([w, items]) => `<li><b>${w}</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></li>`).join('')}</ol>`);
   }
 
   /* Vertical frames */
-  function cardXY([a, b]) { const [ux, uy] = SOUND_MAP.you; return [50 + (a - ux) * 190, 60 + (b - uy) * 190]; }
+  function cardXY([a, b]) { const [ux, uy] = MAP.you; return [50 + (a - ux) * 190, 60 + (b - uy) * 190]; }
+  // The sound card's four lines (shared by the card on the page and the PNG).
+  function cardLines() {
+    const p = S.profile, c = S.card || {};
+    const st = c.strongest;
+    return [['Tempo', `${p.bpm} BPM, ${tempoWord(p.tempoPct)}`], ['Brighter than', `${p.brightnessPct}% of tracks`],
+      ['Sounds like', (c.soundsLike || []).slice(0, 2).join(', ') || '–'], ['Strongest market', st ? `${CNAME[st.cc]}, ${x1(st.index)}` : 'Too early to say']];
+  }
   function stars() {
-    const [cx, cy] = cardXY(SOUND_MAP.you);
+    const [cx, cy] = cardXY(MAP.you);
     let seed = 3; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    return `<svg class="stars" viewBox="0 0 100 178" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SOUND_MAP.near.map(p => { const [a, b] = cardXY(p); return `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="${(.3 + r() * .5).toFixed(2)}" fill="#59C7FF" fill-opacity=".7"/>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="1.8" fill="#F2C46D"/></svg>`;
+    return `<svg class="stars" viewBox="0 0 100 178" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${MAP.near.map(p => { const [a, b] = cardXY(p); return `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="${(.3 + r() * .5).toFixed(2)}" fill="#59C7FF" fill-opacity=".7"/>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="1.8" fill="#F2C46D"/></svg>`;
   }
   function cardInner() {
     const p = S.profile, t = S.track;
-    return `${stars()}<div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="big">${p.mood}.</div>
-      <div class="kv"><span>Tempo</span><b>${p.bpm} BPM, laid-back</b></div><div class="kv"><span>Brighter than</span><b>${p.brightnessPct}% of tracks</b></div>
-      <div class="kv"><span>Sounds like</span><b>Annalisa, Alice et Moi</b></div><div class="kv"><span>Strongest market</span><b>France, 2.0×</b></div>
+    return `${stars()}<div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="big">${esc(p.mood)}.</div>
+      ${cardLines().map(([l, v]) => `<div class="kv"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}
       <div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div>`;
   }
   function teaser(pro) {
-    const h = S.hook;
+    // A real report says it: { locked: 'pro' } (not on Pro) or { locked: 'upload' } (Pro, but the hook needs the file).
+    const lk = real ? lockOf('teaser') : null;
+    if (real) pro = lk !== 'pro';
+    const h = lk || lockOf('hook') ? SAMPLE.hook : S.hook;
     return sec('sec-teaser', 'Teaser video', `A 9:16 clip of your hook (${mmss(h.start)}–${mmss(h.end)}) in your sound card’s look, ready to post.`, 'Pro.',
       `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser">${stars()}<div class="t">${esc(S.track.title)}</div><div class="a">${esc(S.track.artist)}</div>
          <div class="big" style="font-size:2rem">${mmss(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
-       <div class="side-note">${pro ? `<button class="btn" data-play>Play preview</button>` : `<p><b>Teaser videos come with Pro.</b></p><p class="slate">You get one for every track you scan, cut to your hook, with your title and sound.</p><div><a class="btn" href="#plan">See Pro</a></div>`}</div></div>`);
+       <div class="side-note">${lk === 'upload' ? `<p class="slate">Your teaser is cut from the hook, so it needs the uploaded file.</p>`
+         : pro ? `<button class="btn" data-play>Play preview</button>` : `<p><b>Teaser videos come with Pro.</b></p><p class="slate">You get one for every track you scan, cut to your hook, with your title and sound.</p><div><a class="btn" href="#plan">See Pro</a></div>`}</div></div>`,
+      lk === 'upload' ? 'upload' : false);
   }
   function soundCard() {
     return sec('sec-card', 'Your sound card', 'A vertical card for Stories, Reels and TikTok.', '1080 × 1920 PNG. Free, with MusicDude branding.',
@@ -200,28 +228,35 @@
 
   /* ── Keeps updating (Pro) ── */
   function watchSvg() {
-    const W = 600, H = 220, P = 32, w = S.watch, n = w.months.length;
-    const x = i => P + i * (W - 2 * P - 30) / (n - 1), y = v => H - P - (v - .3) / 2 * (H - 2 * P);
+    const W = 600, H = 220, P = 32, w = orSample('watch'), n = w.months.length;
+    const x = i => n < 2 ? (W - 30) / 2 : P + i * (W - 2 * P - 30) / (n - 1), y = v => H - P - (Math.max(.3, Math.min(2.3, v)) - .3) / 2 * (H - 2 * P);
+    const pts = c => w.fit[c].map((v, i) => [i, v]).filter(([, v]) => typeof v === 'number');
+    const last = c => { const p = pts(c); return p.length ? p[p.length - 1] : null; };
     const col = { FR: '#59C7FF', ES: '#3781FC', IT: '#7F91AE' };
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Market fit per country over six months">
       <line x1="${P}" x2="${W - P - 30}" y1="${y(1)}" y2="${y(1)}" stroke="#2D3A50" stroke-dasharray="3 5"/><text x="${P}" y="${y(1) - 8}" fill="#7F91AE" font-size="11" font-family="Inter">average</text>
-      ${CC.map(c => `<polyline fill="none" stroke="${col[c]}" stroke-width="2" stroke-linejoin="round" points="${w.fit[c].map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>
-        <text x="${x(n - 1) + 8}" y="${y(w.fit[c][n - 1]) + 4}" fill="${col[c]}" font-size="12" font-family="Inter">${CNAME[c]}</text>`).join('')}
+      ${CC.filter(last).map(c => `${pts(c).length > 1 ? `<polyline fill="none" stroke="${col[c]}" stroke-width="2" stroke-linejoin="round" points="${pts(c).map(([i, v]) => `${x(i)},${y(v)}`).join(' ')}"/>` : `<circle cx="${x(last(c)[0])}" cy="${y(last(c)[1])}" r="4" fill="${col[c]}"/>`}
+        <text x="${x(last(c)[0]) + 8}" y="${y(last(c)[1]) + 4}" fill="${col[c]}" font-size="12" font-family="Inter">${CNAME[c]}</text>`).join('')}
       ${w.months.map((m, i) => `<text x="${x(i)}" y="${H - 6}" fill="#7F91AE" font-size="11" text-anchor="middle" font-family="Inter">${m}</text>`).join('')}</svg>`;
   }
   function watch() {
-    return sec('sec-watch', 'Market watch', 'Your reports keep updating. Every month we re-scan and tell you what moved.', `Pro. ${ph('trend and alerts')}`,
-      `${watchSvg()}<ul class="rows">${S.watch.alerts.map(([, t, d]) => `<li><span class="grow"><span class="t1">${t}</span><div class="small slate">${d}</div></span></li>`).join('')}</ul>`);
+    const w = orSample('watch'), mine = real && !lockOf('watch');
+    return sec('sec-watch', 'Market watch', 'Your reports keep updating. Every month we re-scan and tell you what moved.', mine ? `Pro. ${w.months.length} ${w.months.length === 1 ? 'month' : 'months'} so far; each scan or redo adds a point.` : `Pro. ${ph('trend and alerts')}`,
+      `${watchSvg()}${w.alerts.length ? `<ul class="rows">${w.alerts.map(([, t, d]) => `<li><span class="grow"><span class="t1">${esc(t)}</span><div class="small slate">${esc(d)}</div></span></li>`).join('')}</ul>`
+        : '<p class="slate">No alerts yet. We tell you here when your fit or your sound’s crowding moves.</p>'}`, lockOf('watch'));
   }
 
   /* ── Grows with our listeners ── */
   function fan() {
-    const f = S.fan;
-    return sec('sec-fan', 'Meet your future fan', 'Not a made-up persona: what the people who keep your sound have in common.', `${f.segment} people in ${f.country}; listening times from 24 people.`,
-      `<p style="font:700 clamp(1.5rem,2.6vw,2rem)/1.3 var(--display);letter-spacing:-.02em;max-width:36rem">Lives in ${f.country}. Already keeps ${f.alsoPlays.slice(0, 3).join(', ')} in the same library. Hears this sound as ${f.hears.join(' and ')}.</p>
-       <dl class="figs"><div class="fig"><dt>Listens most</dt><dd style="font-size:1.25rem">Weekdays ${f.peaks.weekday}</dd><small>weekends around ${f.peaks.weekend}</small></div>
-         <div class="fig"><dt>Also plays</dt><dd style="font-size:1.25rem">${f.alsoPlays[3]}</dd><small>and the three above</small></div>
-         <div class="fig"><dt>Keeps your sound</dt><dd class="num" style="font-size:1.25rem">${f.keeps}%</dd><small>of people in ${f.country} with libraries here</small></div></dl>
+    const f = S.fan, lead = 'Not a made-up persona: what the people who keep your sound have in common.';
+    if (!f.country) return sec('sec-fan', 'Meet your future fan', lead, 'France, Italy and Spain.',
+      `${thin('any of our three countries')}<p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`);
+    const also = f.alsoPlays.map(esc);
+    return sec('sec-fan', 'Meet your future fan', lead, `${f.segment} people in ${esc(f.country)}${f.peaks ? `; listening times from ${f.peaksFrom ?? 24} people` : ''}.`,
+      `<p style="font:700 clamp(1.5rem,2.6vw,2rem)/1.3 var(--display);letter-spacing:-.02em;max-width:36rem">Lives in ${esc(f.country)}.${also.length ? ` Already keeps ${also.slice(0, 3).join(', ')} in the same library.` : ''}${f.hears.length ? ` Hears this sound as ${f.hears.map(esc).join(' and ')}.` : ''}</p>
+       <dl class="figs"><div class="fig"><dt>Listens most</dt>${f.peaks ? `<dd style="font-size:1.25rem">Weekdays ${esc(f.peaks.weekday)}</dd><small>weekends around ${esc(f.peaks.weekend)}</small>` : `<dd style="font-size:1.25rem">–</dd><small>not enough plays yet</small>`}</div>
+         ${also[3] ? `<div class="fig"><dt>Also plays</dt><dd style="font-size:1.25rem">${also[3]}</dd><small>and the three above</small></div>` : ''}
+         <div class="fig"><dt>Keeps your sound</dt><dd class="num" style="font-size:1.25rem">${f.keeps}%</dd><small>of people in ${esc(f.country)} with libraries here</small></div></dl>
        <p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`);
   }
   function heatGrid(vals) {
@@ -232,6 +267,8 @@
   }
   function timesPane(k) {
     if (k === 'ALL') return `<div class="pane">${heatGrid(S.listening.heatLive)}<p class="micro" style="margin-top:12px">All live listening on MusicDude, any music: ${S.base.livePeople} people, ${fmt(S.base.livePlays)} plays, in each person’s local time. Context until your sound has enough listeners of its own.</p></div>`;
+    const grid = S.listening.countries && S.listening.countries[k];
+    if (Array.isArray(grid) && grid.length === 168) return `<div class="pane">${heatGrid(grid)}<p class="micro" style="margin-top:12px">Plays of tracks that sound like yours by people in ${CNAME[k]}, in their local time.</p></div>`;
     return thin(CNAME[k], `${S.listening.soundAlikePeople} people across all countries have played sound-alike tracks so far.`);
   }
   function listening() {
@@ -239,21 +276,24 @@
       `${tabs('times', [...CC.map(c => [c, CNAME[c]]), ['ALL', 'All live listening']], 'FR')}<div data-pane="times">${timesPane('FR')}</div>`);
   }
   function moods() {
-    const M = S.moods;
-    return sec('sec-moods', 'How people hear it', 'Mood votes from real listeners on tracks that sound like yours.', `${M.votes} votes from ${M.people} people on ${M.tracks} tracks. Not enough per country yet.`,
+    const M = S.moods, top = [...M.split].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m]) => esc(m.toLowerCase()));
+    const lead = 'Mood votes from real listeners on tracks that sound like yours.';
+    if (!M.split.length) return sec('sec-moods', 'How people hear it', lead, `${M.votes} votes from ${M.people} people so far.`,
+      `<div class="thin"><strong>Not enough mood votes on your sound yet.</strong> This grows as MusicDude grows. We show the split once at least ${MIN} people have voted.</div>`);
+    return sec('sec-moods', 'How people hear it', lead, `${M.votes} votes from ${M.people} people on ${M.tracks} tracks. Not enough per country yet.`,
       `<div class="bars">${M.split.map(([m, n]) => bar(m, n / M.votes * 100, Math.round(n / M.votes * 100) + '%', 2.5)).join('')}</div>
-       <p style="max-width:36rem">Our audio model hears your track as <span class="you">warm</span>. People hear this sound as euphoric and energetic first. Lean on that in captions.</p>`);
+       <p style="max-width:36rem">Our audio model hears your track as <span class="you">${esc(S.profile.mood.toLowerCase())}</span>. People hear this sound as ${top.join(' and ')} first. Lean on that in captions.</p>`);
   }
 
   /* ── Trivia + coming soon ── */
   function trivia() {
-    const T = S.trivia;
+    const T = orSample('trivia');
     return sec('sec-trivia', 'Featured in MusicDude trivia', `For ${T.days} days your track plays in daily trivia rounds, always labelled “Featured new artist”. Only people who chose to play hear it.`, `Pro. Results are ${ph('placeholders')}`,
       `<dl class="figs"><div class="fig"><dt>Players who heard it</dt><dd class="num">${fmt(T.players)}</dd><small>${fmt(T.rounds)} rounds</small></div>
          <div class="fig"><dt>Knew it already</dt><dd class="num">${T.recognised}%</dd><small>you’re new to most of them</small></div>
          <div class="fig"><dt>Guessed warm</dt><dd class="num">${T.moodGuess[0][1]}%</dd><small>then euphoric, ${T.moodGuess[1][1]}%</small></div></dl>
        <div class="bars">${T.moodGuess.map(([m, n]) => bar(m, n, n + '%', 2)).join('')}</div>
-       <p class="micro">So far ${fmt(stats.triviaPlayers)} people have finished ${fmt(stats.triviaGames)} trivia games on MusicDude.</p>`);
+       <p class="micro">So far ${fmt(stats.triviaPlayers)} people have finished ${fmt(stats.triviaGames)} trivia games on MusicDude.</p>`, lockOf('trivia'));
   }
   function collab() {
     return sec('sec-collab', 'Collab finder', 'Artists near your size and sound who’d make a good feature or a shared show.', 'Coming soon.',
@@ -271,6 +311,9 @@
   const PLAN_OF = { 'sec-profile': 'Free', 'sec-market': 'Free (summary)', 'sec-card': 'Free', 'sec-watch': 'Pro', 'sec-teaser': 'Pro', 'sec-trivia': 'Pro', 'sec-collab': 'Coming soon' };
 
   function render(el, opts = {}) {
+    const R = opts.report;
+    real = !!R;
+    S = R || SAMPLE; MAP = (R && R.soundMap) || SOUND_MAP; MIN = (R && R.minPeople) || MIN_PEOPLE;
     if (opts.preview) {
       const rest = [soundsLike, idols, mix, hook, single, playlists, pitch, plan, o => teaser(false), soundCard, watch, fan, listening, moods, trivia]
         .map(f => { const h = document.createElement('div'); h.innerHTML = f({}); const s = h.firstElementChild; return [s.id, s.querySelector('h3').textContent]; });
@@ -320,13 +363,13 @@
     g.fillStyle = '#080B12'; g.fillRect(0, 0, 1080, 1920);
     let seed = 3; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     g.fillStyle = 'rgba(89,199,255,.7)';
-    SOUND_MAP.near.forEach(pt => { const [a, b] = cardXY(pt); g.beginPath(); g.arc(a * k, b * k, 3 + r() * 5, 0, 7); g.fill(); });
-    const [ya, yb] = cardXY(SOUND_MAP.you); g.fillStyle = '#F2C46D'; g.beginPath(); g.arc(ya * k, yb * k, 19, 0, 7); g.fill();
+    MAP.near.forEach(pt => { const [a, b] = cardXY(pt); g.beginPath(); g.arc(a * k, b * k, 3 + r() * 5, 0, 7); g.fill(); });
+    const [ya, yb] = cardXY(MAP.you); g.fillStyle = '#F2C46D'; g.beginPath(); g.arc(ya * k, yb * k, 19, 0, 7); g.fill();
     const D = '"Wix Madefor Display", sans-serif', B = 'Inter, sans-serif';
     g.fillStyle = '#F4F7FF'; g.font = `700 104px ${D}`; g.fillText(t.title, 86, 220);
     g.fillStyle = '#A6B4CB'; g.font = `400 46px ${B}`; g.fillText(t.artist, 86, 292);
     g.fillStyle = '#F2C46D'; g.font = `700 230px ${D}`; g.fillText(p.mood + '.', 76, 1180);
-    [['Tempo', `${p.bpm} BPM, laid-back`], ['Brighter than', `${p.brightnessPct}% of tracks`], ['Sounds like', 'Annalisa, Alice et Moi'], ['Strongest market', 'France, 2.0×']].forEach(([l, v], i) => {
+    cardLines().forEach(([l, v], i) => {
       const y = 1290 + i * 110;
       g.fillStyle = 'rgba(166,180,203,.2)'; g.fillRect(86, y - 60, 908, 2);
       g.fillStyle = '#A6B4CB'; g.font = `400 38px ${B}`; g.fillText(l, 86, y);
