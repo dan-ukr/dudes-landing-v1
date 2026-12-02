@@ -185,14 +185,14 @@ const PRICING = {
 };
 
 // Public live counters — in production fetched once a day from GET /public/artists/stats.
-// Cumulative totals only (they can only grow). Real values, 2026-12-02.
+// Cumulative totals only (they can only grow). Real values, 2026-12-03; real accounts only (no testers).
 const stats = {
-  updated: '2026-12-02',
-  tracksAnalysed: 39804,        // tracks with an audio vector
-  librariesImported: 222,       // people who shared a music library
-  libraries: { FR: 40, IT: 57, ES: 75 },
-  playsLogged: 18111,           // plays with a real timestamp (live, ListenBrainz, history imports)
-  listeningHours: 1173,         // those plays x track length (estimated where length is unknown)
-  moodVotes: 392, moodVoters: 231,
-  triviaGames: 610, triviaPlayers: 236, // finished games, all time
+  updated: '2026-12-03',
+  tracksAnalysed: 39812,        // tracks with an audio vector
+  librariesImported: 205,       // people who shared a music library
+  libraries: { FR: 37, IT: 52, ES: 74 },
+  playsLogged: 12817,           // plays with a real timestamp (live, ListenBrainz, history imports)
+  listeningHours: 898,          // those plays x track length (estimated where length is unknown)
+  moodVotes: 361, moodVoters: 230,
+  triviaGames: 559, triviaPlayers: 235, // finished games, all time
 };
