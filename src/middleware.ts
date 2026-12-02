@@ -4,7 +4,7 @@ import { defineMiddleware } from 'astro:middleware';
 // so somedudes.xyz is unaffected apart from /artists* pages, which only exist on the artists host.
 // Locally, http://artists.localhost:<port>/ behaves like the artists host.
 
-const PAGES: Record<string, string> = { '/': '/artists', '/sample': '/artists/sample', '/login': '/artists/login' };
+const PAGES: Record<string, string> = { '/': '/artists', '/sample': '/artists/sample', '/login': '/artists/login', '/app': '/artists/app' };
 const LEGAL: Record<string, string> = {
   '/terms': 'musicdude_artists_terms',
   '/refunds': 'musicdude_artists_refunds',

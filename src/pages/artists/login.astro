@@ -1,11 +1,13 @@
 ---
-// artists.somedudes.xyz/login in early-access mode: no accounts yet (Stage 2), the form joins the waitlist.
+// artists.somedudes.xyz/login: log in or create a MusicDude account (artists are normal MusicDude accounts),
+// reset a forgotten password with the app's emailed code, or join early access (the secondary option).
+// ?mode=register opens "Create account"; ?plan=<id> (the pricing buttons while payments are off) opens early access.
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
 export const prerender = false;
 ---
 <ArtistsLayout
-  title="Early access · MusicDude for Artists"
-  description="Accounts for MusicDude for Artists open soon. Join early access and we’ll tell you when you can scan your first track."
+  title="Log in · MusicDude for Artists"
+  description="Log in to MusicDude for Artists, or create a free account and scan your first track: its sound profile, a market summary and a sound card."
   path="/login">
   <style is:global>
     .auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: var(--s8); align-items: start; padding-top: var(--s8); padding-bottom: var(--s12); }
@@ -16,6 +18,10 @@ export const prerender = false;
     .thanks { display: grid; gap: var(--s2); }
     .thanks h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); }
     .thanks p { color: var(--slate); }
+    .modes { margin-bottom: var(--s3); font-size: 1rem; }
+    .alt { display: grid; gap: 12px; margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--hair); }
+    .alt p { color: var(--slate); }
+    #google { min-height: 44px; }
     [hidden] { display: none !important; }
     @media (max-width: 900px) { .auth { grid-template-columns: 1fr; gap: var(--s4); padding-top: var(--s6); } }
   </style>
@@ -26,68 +32,248 @@ export const prerender = false;
   </header>
   <main class="wrap auth">
     <aside>
-      <h1 style="font-size:clamp(2.5rem,5vw,3.75rem)">Join early access</h1>
-      <p>Logging in opens at launch. Leave your email and we’ll tell you when you can scan your first track: its sound profile, a market summary and a sound card, free.</p>
+      <h1 style="font-size:clamp(2.5rem,5vw,3.75rem)" id="title">Log in</h1>
+      <p id="lead">Your MusicDude account works here too: the same email and password as in the app.</p>
       <p id="planNote" hidden></p>
-      <p><a href="/sample">See a sample report</a> while you wait.</p>
+      <p><a href="/sample">See a sample report</a> first.</p>
     </aside>
+
     <div>
-      <form id="form" method="post" action="/api/artists-early-access" novalidate>
-        <label class="f">Email<input class="in" type="email" name="email" autocomplete="email" required maxlength="254"></label>
-        <label class="f"><span>Artist or band name <span class="opt">(optional)</span></span><input class="in" name="artist" autocomplete="organization" maxlength="100"></label>
-        <label class="f"><span>Spotify or Deezer link <span class="opt">(optional)</span></span><input class="in" type="url" name="link" inputmode="url" placeholder="https://open.spotify.com/artist/…" maxlength="300"></label>
-        <label class="f">Where are you based?
-          <select class="in" name="country" required>
-            <option value="" selected disabled>Choose</option>
-            <option value="FR">France</option><option value="IT">Italy</option><option value="ES">Spain</option><option value="other">Somewhere else</option>
-          </select></label>
-        <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <input type="hidden" name="plan" id="plan">
-        <label class="check"><input type="checkbox" name="consent" required> Email me about the launch of MusicDude for Artists. You can unsubscribe at any time.</label>
-        <p class="micro">We use your email only for this. See the <a href="/privacy">privacy policy</a>. For artists aged 18 and over.</p>
-        <p class="form-err" id="err" role="alert"></p>
-        <div><button class="btn" type="submit" id="submit">Join early access</button></div>
-      </form>
-      <div class="thanks" id="thanks" hidden tabindex="-1">
-        <h2>You’re on the list.</h2>
-        <p id="thanksText">We’ll email you when MusicDude for Artists opens. Nothing else in between.</p>
-        <div><a class="btn line" href="/sample">See the sample report</a></div>
+      <!-- Log in / create account -->
+      <div id="account">
+        <div class="billing modes" role="group" aria-label="Account">
+          <button type="button" aria-pressed="true" data-mode="login">Log in</button>
+          <button type="button" aria-pressed="false" data-mode="register">Create account</button>
+        </div>
+        <form id="signin" novalidate>
+          <label class="f">Email<input class="in" type="email" name="email" autocomplete="email" required maxlength="254"></label>
+          <label class="f"><span>Password <span class="opt" data-for="register">(at least 8 characters)</span></span><input class="in" type="password" name="password" autocomplete="current-password" required minlength="8" maxlength="72"></label>
+          <label class="check" data-for="register"><input type="checkbox" name="adult"> <span>I’m 18 or older, and I agree to the <a href="/terms" target="_blank">terms</a> and the <a href="/privacy" target="_blank">privacy policy</a>.</span></label>
+          <p class="form-err" id="err" role="alert"></p>
+          <div><button class="btn" type="submit" id="submit">Log in</button></div>
+          <p data-for="login"><button class="textlink" type="button" id="forgotBtn">Forgot your password?</button></p>
+        </form>
+        <div id="google" hidden></div>
+      </div>
+
+      <!-- Forgot password: the app's reset flow (an 8-digit code by email) -->
+      <div id="reset" hidden>
+        <form id="resetAsk" novalidate>
+          <label class="f">Email<input class="in" type="email" name="email" autocomplete="email" required maxlength="254"></label>
+          <p class="form-err" id="resetAskErr" role="alert"></p>
+          <div><button class="btn" type="submit">Email me a code</button></div>
+        </form>
+        <form id="resetSet" novalidate hidden>
+          <p class="slate" id="resetSent"></p>
+          <label class="f">Code from the email<input class="in" name="code" autocomplete="one-time-code" inputmode="numeric" required minlength="8" maxlength="8" spellcheck="false"></label>
+          <label class="f"><span>New password <span class="opt">(at least 8 characters)</span></span><input class="in" type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+          <p class="form-err" id="resetSetErr" role="alert"></p>
+          <div><button class="btn" type="submit">Set the new password</button></div>
+        </form>
+        <p style="margin-top:var(--s2)"><button class="textlink" type="button" data-back>Back to log in</button></p>
+      </div>
+
+      <div class="alt" id="earlyAlt">
+        <p>Not ready? Join early access and we’ll email you at launch.</p>
+        <div><button class="btn line sm" type="button" id="earlyBtn">Join early access</button></div>
+      </div>
+
+      <!-- Early access (the Stage 1 waitlist), now the secondary option -->
+      <div id="early" hidden>
+        <form id="form" method="post" action="/api/artists-early-access" novalidate>
+          <label class="f">Email<input class="in" type="email" name="email" autocomplete="email" required maxlength="254"></label>
+          <label class="f"><span>Artist or band name <span class="opt">(optional)</span></span><input class="in" name="artist" autocomplete="organization" maxlength="100"></label>
+          <label class="f"><span>Spotify or Deezer link <span class="opt">(optional)</span></span><input class="in" type="url" name="link" inputmode="url" placeholder="https://open.spotify.com/artist/…" maxlength="300"></label>
+          <label class="f">Where are you based?
+            <select class="in" name="country" required>
+              <option value="" selected disabled>Choose</option>
+              <option value="FR">France</option><option value="IT">Italy</option><option value="ES">Spain</option><option value="other">Somewhere else</option>
+            </select></label>
+          <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <input type="hidden" name="plan" id="plan">
+          <label class="check"><input type="checkbox" name="consent" required> Email me about the launch of MusicDude for Artists. You can unsubscribe at any time.</label>
+          <p class="micro">We use your email only for this. See the <a href="/privacy">privacy policy</a>. For artists aged 18 and over.</p>
+          <p class="form-err" id="earlyErr" role="alert"></p>
+          <div><button class="btn" type="submit" id="earlySubmit">Join early access</button></div>
+          <p><button class="textlink" type="button" data-back>Log in instead</button></p>
+        </form>
+        <div class="thanks" id="thanks" hidden tabindex="-1">
+          <h2>You’re on the list.</h2>
+          <p id="thanksText">We’ll email you when MusicDude for Artists opens. Nothing else in between.</p>
+          <div><a class="btn line" href="/sample">See the sample report</a></div>
+        </div>
       </div>
     </div>
   </main>
-  <script is:inline>
-    const $ = id => document.getElementById(id);
+
+  <script>
+    import { createClient, serverMessage } from '../../lib/artistsClient';
+    import { GOOGLE_WEB_CLIENT_ID } from '../../lib/artistsConfig';
+
+    const api = createClient();
+    const $ = (id: string) => document.getElementById(id)!;
     const q = new URLSearchParams(location.search);
-    const PLAN = { release: 'the release report (€12 a track)', pro: 'Pro (€8 a month)', free: 'the free scan' };
-    const plan = q.get('plan');
-    if (PLAN[plan]) {
-      $('plan').value = plan;
-      $('planNote').hidden = false;
-      $('planNote').textContent = `You picked ${PLAN[plan]}. Launch pricing is locked for early access.`;
-      if (plan !== 'free') $('submit').textContent = 'Join early access — launch pricing locked';
+    const next = (q.get('next') || '').startsWith('/app') ? q.get('next')! : '/app';
+    if (api.signedIn() && !q.get('plan')) location.replace(next);
+
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const signin = $('signin') as HTMLFormElement;
+    let mode: 'login' | 'register' = q.get('mode') === 'register' ? 'register' : 'login';
+
+    const TEXT = {
+      login: ['Log in', 'Your MusicDude account works here too: the same email and password as in the app.', 'Log in'],
+      register: ['Create your account', 'Free: scan one track and get its sound profile, a market summary and a sound card.', 'Create account'],
+      reset: ['Reset your password', 'We’ll email you a code. It works for your MusicDude account in the app too.'],
+      early: ['Join early access', 'Leave your email and we’ll tell you when payments open. Launch pricing is locked for early access.'],
+    };
+    function head(k: keyof typeof TEXT) { $('title').textContent = TEXT[k][0]; $('lead').textContent = TEXT[k][1]; }
+
+    function show(view: 'account' | 'reset' | 'early') {
+      $('account').hidden = view !== 'account';
+      $('reset').hidden = view !== 'reset';
+      $('early').hidden = view !== 'early';
+      $('earlyAlt').hidden = view !== 'account';
+      head(view === 'account' ? mode : view);
     }
-    function thanks(email) {
+    function setMode(m: typeof mode) {
+      mode = m;
+      document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+      document.querySelectorAll<HTMLElement>('[data-for]').forEach(el => { el.hidden = el.dataset.for !== m; });
+      signin.password.autocomplete = m === 'register' ? 'new-password' : 'current-password';
+      $('submit').textContent = TEXT[m][2];
+      $('err').textContent = '';
+      head(m);
+    }
+    document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode as typeof mode)));
+    document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { show('account'); setMode('login'); }));
+    $('forgotBtn').addEventListener('click', () => {
+      show('reset');
+      const f = $('resetAsk') as HTMLFormElement; f.email.value = signin.email.value; f.email.focus();
+    });
+    $('earlyBtn').addEventListener('click', () => show('early'));
+
+    // A new account from the site also stores the 18+ confirmation (the app's own flag is 16+). If that call fails,
+    // /app asks for the box again before the first scan, so going on is safe.
+    async function signedIn(token: string, adult = false) {
+      api.setToken(token);
+      if (adult) await api.request('/artists/me/adult', { method: 'POST', body: {} }).catch(() => {});
+      location.href = next;
+    }
+    const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
+
+    signin.addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = $('err'), btn = $('submit') as HTMLButtonElement;
+      const email = signin.email.value.trim(), password = signin.password.value;
+      err.textContent = '';
+      if (!EMAIL.test(email)) { err.textContent = 'Enter a valid email address.'; return signin.email.focus(); }
+      if (mode === 'register' && password.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return signin.password.focus(); }
+      if (!password) { err.textContent = 'Enter your password.'; return signin.password.focus(); }
+      if (mode === 'register' && !signin.adult.checked) { err.textContent = 'MusicDude for Artists is for artists aged 18 and over. Tick the box to go on.'; return signin.adult.focus(); }
+      btn.disabled = true;
+      try {
+        const body = mode === 'register'
+          ? { email, password, language: 'en', timeZone: tz, ageConfirmed: true }
+          : { email, password };
+        const r = await api.request<{ accessToken: string }>(`/auth/${mode}`, { method: 'POST', body });
+        return await signedIn(r.accessToken, mode === 'register');
+      } catch (x) {
+        err.textContent = (x as Error).message;
+      }
+      btn.disabled = false;
+    });
+
+    // Forgot password: POST /auth/forgot always answers the same, then /auth/reset with the code signs in.
+    let resetEmail = '';
+    ($('resetAsk') as HTMLFormElement).addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement, err = $('resetAskErr');
+      resetEmail = f.email.value.trim(); err.textContent = '';
+      if (!EMAIL.test(resetEmail)) { err.textContent = 'Enter a valid email address.'; return f.email.focus(); }
+      try {
+        await api.request('/auth/forgot', { method: 'POST', body: { email: resetEmail } });
+        f.hidden = true; $('resetSet').hidden = false;
+        $('resetSent').textContent = `If there’s an account for ${resetEmail}, we’ve emailed it an 8-digit code. It works for 15 minutes.`;
+        ($('resetSet') as HTMLFormElement).code.focus();
+      } catch (x) { err.textContent = (x as Error).message; }
+    });
+    ($('resetSet') as HTMLFormElement).addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement, err = $('resetSetErr');
+      const code = f.code.value.trim(), password = f.password.value; err.textContent = '';
+      if (code.length !== 8) { err.textContent = 'The code has 8 digits.'; return f.code.focus(); }
+      if (password.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return f.password.focus(); }
+      try {
+        const r = await api.request<{ accessToken: string }>('/auth/reset', { method: 'POST', body: { email: resetEmail, code, password } });
+        await signedIn(r.accessToken);
+      } catch (x) {
+        const m = (x as Error).message;
+        err.textContent = /code/i.test(m) || (x as { status?: number }).status === 400 ? 'That code didn’t work. Check it, or ask for a new one.' : m;
+      }
+    });
+
+    // Google: only once the web client allows this origin (Google Cloud console); off until then.
+    if (GOOGLE_WEB_CLIENT_ID) {
+      const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = () => {
+        const g = (window as unknown as { google: any }).google;
+        g.accounts.id.initialize({
+          client_id: GOOGLE_WEB_CLIENT_ID,
+          callback: async ({ credential }: { credential: string }) => {
+            const err = $('err'); err.textContent = '';
+            if (mode === 'register' && !signin.adult.checked) { err.textContent = 'MusicDude for Artists is for artists aged 18 and over. Tick the box to go on.'; return; }
+            try {
+              const r = await api.request<{ accessToken: string; created?: boolean }>('/auth/google', { method: 'POST', body: { idToken: credential, language: 'en', timeZone: tz, ageConfirmed: mode === 'register' || undefined } });
+              await signedIn(r.accessToken, mode === 'register');
+            } catch (x) {
+              const status = (x as { status?: number }).status;
+              err.textContent = status === 403 ? 'No account with this Google address yet. Pick “Create account”, tick the box, then continue with Google.' : (x as Error).message;
+            }
+          },
+        });
+        const box = $('google'); box.hidden = false;
+        g.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 300 });
+      };
+      document.head.appendChild(s);
+    }
+
+    // Early access (unchanged behaviour from Stage 1).
+    const PLAN: Record<string, string> = { release: 'the release report (€12 a track)', pro: 'Pro (€8 a month)', free: 'the free scan' };
+    const plan = q.get('plan');
+    function thanks(email?: string) {
+      show('early');
       $('form').hidden = true; $('thanks').hidden = false;
       if (email) $('thanksText').textContent = `We’ll email ${email} when MusicDude for Artists opens. Nothing else in between.`;
       $('thanks').focus();
     }
+    setMode(mode);
+    show('account');
+    if (plan && PLAN[plan]) {
+      ($('plan') as HTMLInputElement).value = plan;
+      $('planNote').hidden = false;
+      $('planNote').textContent = `You picked ${PLAN[plan]}. Launch pricing is locked for early access.`;
+      if (plan !== 'free') $('earlySubmit').textContent = 'Join early access — launch pricing locked';
+      show(plan === 'free' ? 'account' : 'early');
+      if (plan === 'free') setMode('register');
+    }
+    if (q.get('mode') === 'early') show('early');
     if (q.get('joined')) thanks();
-    if (q.get('error')) $('err').textContent = 'Check the form and try again.';
+    if (q.get('error')) { show('early'); $('earlyErr').textContent = 'Check the form and try again.'; }
 
-    $('form').addEventListener('submit', async e => {
+    ($('form') as HTMLFormElement).addEventListener('submit', async e => {
       e.preventDefault();
-      const f = e.target, err = $('err'), btn = $('submit');
+      const f = e.target as HTMLFormElement, err = $('earlyErr'), btn = $('earlySubmit') as HTMLButtonElement;
       err.textContent = '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) { err.textContent = 'Enter a valid email address.'; return f.email.focus(); }
+      if (!EMAIL.test(f.email.value.trim())) { err.textContent = 'Enter a valid email address.'; return f.email.focus(); }
       if (!f.country.value) { err.textContent = 'Pick where you are based.'; return f.country.focus(); }
       if (!f.consent.checked) { err.textContent = 'Tick the box so we can email you about the launch.'; return f.consent.focus(); }
       btn.disabled = true;
       try {
         const res = await fetch(f.action, { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' } });
-        const data = await res.json().catch(() => ({}));
+        const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; field?: string };
         if (res.ok && data.ok) return thanks(f.email.value.trim());
-        err.textContent = data.error || 'Something went wrong. Try again in a minute.';
-        if (data.field && f[data.field]) f[data.field].focus();
+        err.textContent = serverMessage(data.error, 'Something went wrong. Try again in a minute.');
+        if (data.field && f[data.field]) (f[data.field] as HTMLElement).focus();
       } catch { err.textContent = 'No connection. Try again in a minute.'; }
       btn.disabled = false;
     });
