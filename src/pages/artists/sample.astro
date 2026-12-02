@@ -1,0 +1,97 @@
+---
+// artists.somedudes.xyz/sample: the prototype's dashboard as a read-only sample report (no account, no scans).
+import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+export const prerender = false;
+---
+<ArtistsLayout
+  title="Sample report · MusicDude for Artists"
+  description="A full MusicDude for Artists report on a real track from our catalogue: sound profile, market position, sounds-like artists by country, playlists, pitch and release plan."
+  path="/sample"
+  noindex>
+  <style is:global>
+    .head { padding-bottom: var(--s4); }
+    .head h1 { font-size: clamp(2.25rem, 4.6vw, 3.5rem); }
+    .head .who { color: var(--slate); font-size: 1.125rem; margin-top: 8px; }
+    .fresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+    .fresh .grow { flex: 1; min-width: 14rem; }
+    .fresh .changed { color: var(--slate); font-size: .9375rem; }
+    .panel { padding-top: var(--s8); scroll-margin-top: var(--s3); }
+    .panel > h2 { margin-bottom: var(--s2); }
+    [hidden] { display: none !important; }
+  </style>
+
+  <div class="shell">
+    <aside class="rail">
+      <a class="brand" href="/"><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
+      <nav id="nav">
+        <span class="bar-ind" aria-hidden="true"></span>
+        <a href="#top">Report</a>
+        <a href="#sec-hook">Hook finder</a>
+        <a href="#sec-single">Single picker</a>
+        <a href="#sec-watch">Market watch</a>
+        <a href="#sec-trivia">Trivia</a>
+        <a href="#plan">Plan</a>
+        <a href="#sec-ambassador">Ambassador</a>
+      </nav>
+      <div class="acct"><span>Sample report, read-only.</span><a href="/login">Join early access</a>
+        <span><a href="/terms">Terms</a>, <a href="/refunds">Refunds</a>, <a href="/privacy">Privacy</a></span>
+        <span>Payments handled by Paddle.com, our Merchant of Record.</span></div>
+    </aside>
+
+    <main class="main">
+      <section id="top" style="scroll-margin-top:var(--s3)">
+        <div class="sample-banner"><b>Sample report</b><span>A real scan of a track from our catalogue, not a customer’s. Read-only: accounts open at launch.</span><a class="btn sm" href="/login">Join early access</a></div>
+        <div class="head">
+          <h1>Sample track</h1><p class="who">An indie-pop track, 2023. Scanned from a link, so we had its 30-second preview.</p>
+        </div>
+        <div class="fresh">
+          <div class="grow"><div>Last updated <b>2 December 2026</b></div>
+            <div class="changed">First scan, so nothing to compare yet.</div></div>
+        </div>
+        <p class="micro" style="margin-top:8px">With an account you can redo any report for free, once a day per track, with the newest listener data.</p>
+      </section>
+
+      <div id="report"></div>
+
+      <section class="panel" id="plan">
+        <h2>Plan</h2>
+        <p class="slate" style="max-width:40rem">Free gets you one track: its sound profile, a market summary and the sound card. A release report covers one track in full; Pro gives you three a month that keep updating.</p>
+        <div id="price" style="margin-top:var(--s4)"></div>
+      </section>
+
+      <section class="panel" id="sec-ambassador">
+        <div id="amb"></div>
+      </section>
+    </main>
+  </div>
+
+  <script is:inline src="/artists/data.js"></script>
+  <script is:inline src="/artists/report.js"></script>
+  <script is:inline src="/artists/stats.js"></script>
+  <script is:inline>
+    const $ = id => document.getElementById(id);
+    const pr = $('price'); pr.innerHTML = Report.pricing('/login'); Report.wirePricing(pr);
+    $('amb').innerHTML = Report.ambassador();
+
+    // Rail: sliding indicator follows the section in view; clicking a link flashes its section title.
+    const nav = $('nav'), ind = nav.querySelector('.bar-ind'), links = [...nav.querySelectorAll('a')];
+    const target = a => document.querySelector(a.getAttribute('href'));
+    function activate(a) {
+      links.forEach(l => l.classList.toggle('on', l === a));
+      ind.style.top = a.offsetTop + 'px'; ind.style.height = a.offsetHeight + 'px';
+    }
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const a = links.find(l => target(l) === e.target); a && activate(a); } }), { rootMargin: '-20% 0px -70% 0px' });
+    // The report is re-rendered when live stats arrive, so its sections are observed again after each render.
+    function paint() {
+      Report.render($('report'), { pro: false });
+      io.disconnect(); links.forEach(a => { const t = target(a); t && io.observe(t); });
+    }
+    paint();
+    activate(links[0]);
+    loadStats(paint);
+    links.forEach(a => a.addEventListener('click', () => {
+      const t = target(a); if (!t || !t.classList.contains('rs')) return;
+      t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 700);
+    }));
+  </script>
+</ArtistsLayout>

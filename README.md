@@ -62,3 +62,22 @@ Check out [our documentation](https://docs.astro.build) or jump into our [Discor
 ## Credit
 
 This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+
+## artists.somedudes.xyz (MusicDude for Artists)
+
+The same Worker serves `artists.somedudes.xyz`; `src/middleware.ts` maps that host's paths:
+`/` → `src/pages/artists/index.astro`, `/sample` → `sample.astro` (noindex), `/login` → `login.astro` (early-access form),
+`/terms`, `/refunds`, `/privacy` → the static `public/musicdude_artists_*.html` / `musicdude_privacy_policy.html` files.
+On somedudes.xyz, `/artists*` pages answer 404. Shared assets (prototype styles, report renderer, sample data, OG image)
+live in `public/artists/`. Live counters come from `GET https://musicdude-bcwt.onrender.com/public/artists/stats`,
+with the snapshot in `public/artists/data.js` as fallback.
+
+Local preview: `npm run build && npx wrangler dev`, then open `http://artists.localhost:8787/` (artists host) and
+`http://localhost:8787/` (somedudes.xyz).
+
+Early-access sign-ups (`POST /api/artists-early-access`) go to the D1 table `artists_early_access`
+(`migrations/0003_artists_early_access.sql`). Export the list:
+
+```bash
+npx wrangler d1 execute weatherdude_db --remote --json --command "SELECT email, artist_name, link, country, plan, consent_at, created_at FROM artists_early_access ORDER BY created_at" > artists-early-access.json
+```

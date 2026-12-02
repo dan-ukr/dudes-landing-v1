@@ -1,0 +1,95 @@
+---
+// artists.somedudes.xyz/login in early-access mode: no accounts yet (Stage 2), the form joins the waitlist.
+import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+export const prerender = false;
+---
+<ArtistsLayout
+  title="Early access · MusicDude for Artists"
+  description="Accounts for MusicDude for Artists open soon. Join early access and we’ll tell you when you can scan your first track."
+  path="/login">
+  <style is:global>
+    .auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: var(--s8); align-items: start; padding-top: var(--s8); padding-bottom: var(--s12); }
+    .auth aside { padding-top: var(--s1); }
+    .auth aside p { color: var(--slate); max-width: 26rem; margin-top: var(--s2); }
+    .auth form { display: grid; gap: var(--s2); position: relative; }
+    .opt { color: var(--muted); }
+    .thanks { display: grid; gap: var(--s2); }
+    .thanks h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); }
+    .thanks p { color: var(--slate); }
+    [hidden] { display: none !important; }
+    @media (max-width: 900px) { .auth { grid-template-columns: 1fr; gap: var(--s4); padding-top: var(--s6); } }
+  </style>
+
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
+    <nav><a class="textlink" href="/">Back</a></nav>
+  </header>
+  <main class="wrap auth">
+    <aside>
+      <h1 style="font-size:clamp(2.5rem,5vw,3.75rem)">Join early access</h1>
+      <p>Logging in opens at launch. Leave your email and we’ll tell you when you can scan your first track: its sound profile, a market summary and a sound card, free.</p>
+      <p id="planNote" hidden></p>
+      <p><a href="/sample">See a sample report</a> while you wait.</p>
+    </aside>
+    <div>
+      <form id="form" method="post" action="/api/artists-early-access" novalidate>
+        <label class="f">Email<input class="in" type="email" name="email" autocomplete="email" required maxlength="254"></label>
+        <label class="f"><span>Artist or band name <span class="opt">(optional)</span></span><input class="in" name="artist" autocomplete="organization" maxlength="100"></label>
+        <label class="f"><span>Spotify or Deezer link <span class="opt">(optional)</span></span><input class="in" type="url" name="link" inputmode="url" placeholder="https://open.spotify.com/artist/…" maxlength="300"></label>
+        <label class="f">Where are you based?
+          <select class="in" name="country" required>
+            <option value="" selected disabled>Choose</option>
+            <option value="FR">France</option><option value="IT">Italy</option><option value="ES">Spain</option><option value="other">Somewhere else</option>
+          </select></label>
+        <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <input type="hidden" name="plan" id="plan">
+        <label class="check"><input type="checkbox" name="consent" required> Email me about the launch of MusicDude for Artists. You can unsubscribe at any time.</label>
+        <p class="micro">We use your email only for this. See the <a href="/privacy">privacy policy</a>. For artists aged 18 and over.</p>
+        <p class="form-err" id="err" role="alert"></p>
+        <div><button class="btn" type="submit" id="submit">Join early access</button></div>
+      </form>
+      <div class="thanks" id="thanks" hidden tabindex="-1">
+        <h2>You’re on the list.</h2>
+        <p id="thanksText">We’ll email you when MusicDude for Artists opens. Nothing else in between.</p>
+        <div><a class="btn line" href="/sample">See the sample report</a></div>
+      </div>
+    </div>
+  </main>
+  <script is:inline>
+    const $ = id => document.getElementById(id);
+    const q = new URLSearchParams(location.search);
+    const PLAN = { release: 'the release report (€12 a track)', pro: 'Pro (€8 a month)', free: 'the free scan' };
+    const plan = q.get('plan');
+    if (PLAN[plan]) {
+      $('plan').value = plan;
+      $('planNote').hidden = false;
+      $('planNote').textContent = `You picked ${PLAN[plan]}. Launch pricing is locked for early access.`;
+      if (plan !== 'free') $('submit').textContent = 'Join early access — launch pricing locked';
+    }
+    function thanks(email) {
+      $('form').hidden = true; $('thanks').hidden = false;
+      if (email) $('thanksText').textContent = `We’ll email ${email} when MusicDude for Artists opens. Nothing else in between.`;
+      $('thanks').focus();
+    }
+    if (q.get('joined')) thanks();
+    if (q.get('error')) $('err').textContent = 'Check the form and try again.';
+
+    $('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, err = $('err'), btn = $('submit');
+      err.textContent = '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) { err.textContent = 'Enter a valid email address.'; return f.email.focus(); }
+      if (!f.country.value) { err.textContent = 'Pick where you are based.'; return f.country.focus(); }
+      if (!f.consent.checked) { err.textContent = 'Tick the box so we can email you about the launch.'; return f.consent.focus(); }
+      btn.disabled = true;
+      try {
+        const res = await fetch(f.action, { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' } });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) return thanks(f.email.value.trim());
+        err.textContent = data.error || 'Something went wrong. Try again in a minute.';
+        if (data.field && f[data.field]) f[data.field].focus();
+      } catch { err.textContent = 'No connection. Try again in a minute.'; }
+      btn.disabled = false;
+    });
+  </script>
+</ArtistsLayout>

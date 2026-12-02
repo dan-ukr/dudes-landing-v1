@@ -1,0 +1,48 @@
+---
+// Shell for artists.somedudes.xyz (MusicDude for Artists). Separate from the somedudes.xyz layout on purpose:
+// the artists pages use the approved prototype's own styles (public/artists/styles.css).
+interface Props {
+  title: string;
+  description: string;
+  path: string;        // path on artists.somedudes.xyz, for the canonical URL
+  noindex?: boolean;
+}
+const { title, description, path, noindex = false } = Astro.props;
+const ORIGIN = 'https://artists.somedudes.xyz';
+const canonical = ORIGIN + path;
+const ogImage = ORIGIN + '/artists/og.png';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {noindex && <meta name="robots" content="noindex, nofollow">}
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <link rel="canonical" href={canonical}>
+  <link rel="icon" type="image/png" href="/artists/logo.png">
+  <link rel="apple-touch-icon" href="/artists/logo.png">
+  <meta name="theme-color" content="#080B12">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MusicDude for Artists">
+  <meta property="og:title" content={title}>
+  <meta property="og:description" content={description}>
+  <meta property="og:url" content={canonical}>
+  <meta property="og:image" content={ogImage}>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MusicDude for Artists sound card: a track on the sound map, its mood, tempo and strongest market">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content={title}>
+  <meta name="twitter:description" content={description}>
+  <meta name="twitter:image" content={ogImage}>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Wix+Madefor+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/artists/styles.css">
+  <slot name="head" />
+</head>
+<body>
+  <slot />
+</body>
+</html>
