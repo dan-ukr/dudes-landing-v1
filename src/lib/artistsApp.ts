@@ -9,8 +9,10 @@ export type Me = {
 export type Settings = { watchEmails: boolean; topArtists?: 'include' | 'exclude' };
 export type Track = { title: string; artist: string; cover: string | null; deezerId: number | null; year: number | null };
 export type Status = 'queued' | 'running' | 'done' | 'failed';
-export type ScanItem = { id: string; status: Status; track: Track; createdAt: string; updatedAt: string };
-export type Scan = { id: string; status: Status; error?: string; track: Track; report?: unknown; updatedAt: string; lastRedoAt: string | null; source?: 'link' | 'upload' };
+export type ScanItem = { id: string; status: Status; track: Track; createdAt: string; updatedAt: string; source?: 'link' | 'upload'; version?: number };
+export type VersionResult = { sameTrack: boolean | null; similarity?: number; uploadId?: string; error?: string; at: string };
+export type Scan = { id: string; status: Status; error?: string; track: Track; report?: unknown; updatedAt: string; lastRedoAt: string | null;
+  source?: 'link' | 'upload'; version?: number; versionResult?: VersionResult | null };
 
 const romeDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d);
 const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -46,8 +48,52 @@ const SCAN_ERRORS: Record<string, string> = {
   ml_unavailable: 'Our audio analysis didn’t work this time. Try again in a while; it doesn’t use another track.',
   internal: 'Something went wrong on our side. Try again; it doesn’t use another track.',
   busy: 'This track is being scanned right now.',
-  redo_tomorrow: 'You can redo this track again tomorrow.',
+  redo_tomorrow: 'You can redo or update this track again tomorrow.',
+  too_long: 'The file is longer than 10 minutes. This didn’t use a track; try another file.',
+  too_short: 'The file is shorter than 15 seconds. This didn’t use a track; try another file.',
+  bad_audio: 'We couldn’t read the audio in that file. This didn’t use a track; try exporting it again as MP3 or WAV.',
+  storage_unavailable: 'Uploads are coming soon. For now, paste a Spotify or Deezer link.',
+  bad_file: 'Upload an MP3, WAV, FLAC or M4A file of up to 50 MB.',
+  upload_limit: 'That’s 20 uploads today. Try again tomorrow.',
+  upload_missing: 'The upload didn’t finish. Choose the file again.',
+  title_required: 'Give the track a title.',
+  not_upload: 'Only uploaded tracks can get a new version. Upload the file as a new scan instead.',
+  plan_required: 'Comparing tracks comes with Pro.',
+  bad_scans: 'Pick between 2 and 5 different scans.',
+  not_ready: 'One of these scans isn’t finished yet. Try again when it is.',
 };
 export function scanErrorText(code: string | undefined, fallback = SCAN_ERRORS.internal): string {
   return (code && SCAN_ERRORS[code]) || fallback;
+}
+
+/** The upload rules of the API: extension, then a content type it accepts for it (the browser's, else the usual one). */
+const AUDIO: Record<string, { types: string[]; canonical: string }> = {
+  mp3: { types: ['audio/mpeg', 'audio/mp3'], canonical: 'audio/mpeg' },
+  wav: { types: ['audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave'], canonical: 'audio/wav' },
+  flac: { types: ['audio/flac', 'audio/x-flac'], canonical: 'audio/flac' },
+  m4a: { types: ['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac'], canonical: 'audio/mp4' },
+};
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+export function checkUploadFile(name: string, type: string, size: number): { ok: true; contentType: string } | { ok: false; error: string } {
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  const rule = AUDIO[ext];
+  if (!rule) return { ok: false, error: 'Upload an MP3, WAV, FLAC or M4A file.' };
+  if (size > MAX_UPLOAD_BYTES) return { ok: false, error: 'The file is over 50 MB. Export it as MP3 or a shorter WAV.' };
+  if (size === 0) return { ok: false, error: 'That file is empty.' };
+  return { ok: true, contentType: rule.types.includes(type) ? type : rule.canonical };
+}
+/** The duration rule, when the browser can read it: 15 s to 10 min. */
+export function durationError(sec: number): string | null {
+  if (!Number.isFinite(sec) || sec <= 0) return null;
+  if (sec > 600) return 'The track is longer than 10 minutes. Upload a shorter file.';
+  if (sec < 15) return 'The track is shorter than 15 seconds.';
+  return null;
+}
+
+/** MP4 where the browser records it (Safari, recent Chrome), else WebM. */
+export function pickVideoType(supported: (mime: string) => boolean): { mime: string; ext: string } | null {
+  const order: [string, string][] = [['video/mp4;codecs=avc1,mp4a.40.2', 'mp4'], ['video/mp4', 'mp4'],
+    ['video/webm;codecs=vp9,opus', 'webm'], ['video/webm;codecs=vp8,opus', 'webm'], ['video/webm', 'webm']];
+  const hit = order.find(([m]) => supported(m));
+  return hit ? { mime: hit[0], ext: hit[1] } : null;
 }

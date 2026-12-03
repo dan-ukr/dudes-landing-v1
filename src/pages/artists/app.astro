@@ -29,6 +29,13 @@ export const prerender = false;
     .steps li:not(.done)::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); margin-right: 12px; }
     .amb-form { display: grid; gap: var(--s2); max-width: 34rem; margin-top: var(--s4); }
     .rows li.cur .t1 { color: var(--you); }
+    .drop { margin-top: var(--s3); max-width: 46rem; padding: var(--s3); border: 1px dashed var(--line); border-radius: 14px; display: grid; gap: 6px; transition: border-color .2s, background .2s; }
+    .drop.over { border-color: var(--you); background: rgba(242,196,109,.06); }
+    .upform { display: grid; gap: var(--s2); max-width: 34rem; margin-top: var(--s3); }
+    .upform .ctas { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
+    .upbar { height: 4px; background: var(--hair); border-radius: 2px; overflow: hidden; max-width: 34rem; }
+    .upbar i { display: block; height: 100%; width: 0; background: var(--you); transition: width .2s; }
+    .pickrows { display: grid; gap: 10px; }
     .toprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px var(--s3); padding: 12px 0; border-bottom: 1px solid var(--hair); }
     .state { padding: var(--s4) 0; display: grid; gap: var(--s2); max-width: 40rem; }
     .state .slate { color: var(--slate); }
@@ -73,6 +80,16 @@ export const prerender = false;
             <div class="grow"><div id="updatedLine"></div>
               <div class="changed" id="changed"></div></div>
             <button class="btn sm" id="redo" type="button">Redo analysis, free</button>
+            <button class="textlink" id="versionBtn" type="button" hidden>Update version</button>
+            <input type="file" id="versionFile" accept=".mp3,.wav,.flac,.m4a,audio/*" hidden>
+          </div>
+          <div class="state" id="versionBox" hidden>
+            <p id="versionText"></p>
+            <div class="upbar" id="versionBar" hidden><i></i></div>
+            <form class="newscan" id="asNewForm" hidden novalidate>
+              <input class="in" name="title" maxlength="200" aria-label="Title of the new track">
+              <button class="btn sm" type="submit">Scan it as a new track</button>
+            </form>
           </div>
           <div class="toprow" id="topRow" hidden>
             <div class="billing" role="group" aria-label="Top artists in this report">
@@ -81,7 +98,7 @@ export const prerender = false;
             </div>
             <span class="micro" id="topNote"></span>
           </div>
-          <p class="micro" style="margin-top:8px">Redo re-runs this report with the newest listener data, once a day per track. It doesn’t use a track from your plan.</p>
+          <p class="micro" style="margin-top:8px">Redo re-runs this report with the newest listener data, once a day per track. It doesn’t use a track from your plan. <span id="versionHelp" hidden>Update version takes a new mix or master of the same song (shares the daily limit with Redo); if it doesn’t sound like the same song, you can scan it as a new track.</span></p>
           <div class="state" id="working" hidden>
             <p id="workingText"></p>
             <ol class="steps" id="steps"></ol>
@@ -103,13 +120,26 @@ export const prerender = false;
 
       <section class="panel" id="new">
         <h2>New scan</h2>
-        <p class="slate">Paste a Spotify or Deezer track link. A link gives us its 30-second preview. File uploads, which the hook finder and mix check need, come later.</p>
+        <p class="slate">Paste a Spotify or Deezer link, or upload a file. A link gives us its 30-second preview; an upload gives the full track, which the hook finder, mix check and teaser video need.</p>
         <form class="newscan" id="scanForm" novalidate>
           <input class="in" name="link" inputmode="url" placeholder="Spotify or Deezer track link" aria-label="Track link" maxlength="500">
           <button class="btn" type="submit" id="scanBtn">Scan track</button>
           <label class="check" id="adultBox" hidden style="grid-column:1/-1"><input type="checkbox" id="adult"> <span>I’m 18 or older, and I agree to the <a href="/terms" target="_blank">terms</a> of MusicDude for Artists.</span></label>
         </form>
         <p class="form-err" id="scanErr" role="alert" style="margin-top:8px"></p>
+        <div class="drop" id="drop">
+          <p>Drop an MP3, WAV, FLAC or M4A here, or <button class="textlink" type="button" id="pickBtn">choose a file</button>.</p>
+          <p class="micro">Up to 50 MB and 10 minutes. Unreleased is fine: only you see it, and we delete the file 30 days after the scan.</p>
+          <input type="file" id="file" accept=".mp3,.wav,.flac,.m4a,audio/*" hidden>
+        </div>
+        <form class="upform" id="upForm" hidden novalidate>
+          <p id="upName" class="small slate"></p>
+          <label class="f">Title<input class="in" name="title" maxlength="200" required></label>
+          <label class="f">Artist name<input class="in" name="artist" maxlength="200"></label>
+          <div class="upbar" id="upBar" hidden><i></i></div>
+          <p class="form-err" id="upErr" role="alert"></p>
+          <div class="ctas"><button class="btn" type="submit" id="upBtn">Upload and scan</button><button class="textlink" type="button" id="upCancel">Choose another file</button></div>
+        </form>
         <p class="micro" id="scanNote"></p>
       </section>
 

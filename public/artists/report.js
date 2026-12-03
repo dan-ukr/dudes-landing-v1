@@ -8,6 +8,7 @@
   const CNAME = { FR: 'France', IT: 'Italy', ES: 'Spain' };
   const fmt = n => n.toLocaleString('en-GB');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pretty = d => new Date(d + (d.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const fmtK = n => (n / 1000).toFixed(1) + 'k'; // 39804 -> "39.8k"
   const ph = t => `<span class="ph" title="Illustrative, not measured for this track">${t || 'example'}</span>`;
@@ -127,7 +128,25 @@
 
   /* ── Actions ── */
   const linkScan = () => S.track.source === 'link';
+  // Real mix check (an upload): { lufs, truePeak, lra, plr, centroidHz, platforms, loudness|null, brightness|null }.
+  function mixReal(m) {
+    const sp = (m.platforms || []).find(p => p.name === 'Spotify'), L = m.loudness, Br = m.brightness;
+    const tp = m.truePeak > -1 ? 'above −1 dBTP: it may clip after encoding' : 'enough headroom for encoding';
+    const say = !sp ? '' : sp.turnDown > 0
+      ? `Spotify will turn you down by about <b class="num">${sp.turnDown.toFixed(1)} dB</b>.${L && L.pct >= 50 ? ' You’re already louder than most tracks that sound like yours, so no need to push the master harder.' : ''}`
+      : 'Spotify won’t turn you down: you’re at or under its −14 LUFS target.';
+    return sec('sec-mix', 'Mix check', 'Loudness, dynamics and brightness against the tracks that sound like yours.', 'Measured on your uploaded file.',
+      `<dl class="figs">
+        <div class="fig"><dt>Loudness</dt><dd class="num">${m.lufs.toFixed(1)} LUFS</dd><small>${L ? `louder than ${L.pct}% of ${L.n} sound-alikes (first 12 s)` : 'integrated, the whole song'}</small></div>
+        <div class="fig"><dt>True peak</dt><dd class="num">${m.truePeak.toFixed(1)} dBTP</dd><small>${tp}</small></div>
+        <div class="fig"><dt>Dynamics</dt><dd class="num">${m.lra.toFixed(1)} LU</dd><small>loudness range${m.lra < 5 ? ', quite squashed' : ''}; peak to loudness ${m.plr.toFixed(1)} dB</small></div>
+        <div class="fig"><dt>Brightness</dt><dd class="num">${(m.centroidHz / 1000).toFixed(1)} kHz</dd><small>${Br ? `brighter than ${Br.pct}% of ${Br.n} sound-alikes` : 'spectral centre of the whole song'}</small></div></dl>
+       ${say ? `<p style="max-width:38rem">${say}</p>` : ''}
+       <ul class="rows">${(m.platforms || []).map(p => `<li><span class="grow">${esc(p.name)}</span><span class="end">plays at ${p.target} LUFS, ${p.turnDown > 0 ? `turns you down ${p.turnDown.toFixed(1)} dB` : 'no change'}</span></li>`).join('')}</ul>
+       ${L && Br ? '' : `<p class="micro">We compare with your sound-alikes once at least ${MIN} of them have the measure.</p>`}`);
+  }
   function mix() {
+    if (real && S.mix && S.mix.real && typeof S.mix.lufs === 'number') return mixReal(S.mix);
     const m = orSample('mix'), sp = m.targets[0];
     return sec('sec-mix', 'Mix check', 'Loudness, dynamics and brightness against the tracks that sound like yours.', `Needs an uploaded file. ${ph()}`,
       `<dl class="figs">
@@ -152,7 +171,29 @@
     for (let t = 0; t <= D; t += 30) s += `<text x="${t * bw}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(t)}</text>`;
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="Waveform with the hook from ${mmss(h.start)} to ${mmss(h.end)} highlighted">${s}</svg>`;
   }
+  // Real hook finder (an upload): { start, end, durationSec, waveform[400], curve[400] }.
+  const mmssR = v => mmss(Math.round(v));
+  function hookSvg(h) {
+    const W = 860, H = 140, wf = h.waveform || [], n = wf.length || 1, bw = W / n, D = h.durationSec || S.durationSec;
+    let s = '';
+    wf.forEach((v, i) => {
+      const t = (i + .5) / n * D, bh = Math.max(.04, v) * (H - 30), inHook = t >= h.start && t < h.end;
+      s += `<rect x="${(i * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${Math.max(1, bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
+    });
+    if ((h.curve || []).length) s += `<polyline fill="none" stroke="#59C7FF" stroke-opacity=".7" stroke-width="1.5" points="${h.curve.map((v, i) => `${(i * W / (h.curve.length - 1 || 1)).toFixed(1)},${((1 - v) * (H - 34) + 2).toFixed(1)}`).join(' ')}"/>`;
+    s += `<line x1="${h.start / D * W}" x2="${h.end / D * W}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
+    const step = D > 300 ? 60 : 30;
+    for (let t = 0; t <= D; t += step) s += `<text x="${t / D * W}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(t)}</text>`;
+    return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="Waveform with the hook from ${mmssR(h.start)} to ${mmssR(h.end)} highlighted; the blue line is the hook score">${s}</svg>`;
+  }
   function hook() {
+    if (real && S.hook && S.hook.real && S.hook.waveform) {
+      const h = S.hook;
+      return sec('sec-hook', 'Hook finder', 'The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.', 'From your uploaded file, the whole song.',
+        `<div><div class="stamp">${mmssR(h.start)}–${mmssR(h.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">The part that scores highest: loud, full, and the one that comes back most in the song.</p></div>
+         ${hookSvg(h)}
+         <p class="small slate">Use ${mmssR(h.start)}–${mmssR(h.end)} for TikTok and Reels. <span style="color:#59C7FF">Blue line</span>: the hook score across the song.</p>`);
+    }
     const h = orSample('hook');
     return sec('sec-hook', 'Hook finder', 'The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.', `A link gives us the 30-second preview; an upload gives the full track. ${ph('timestamps')}`,
       `<div><div class="stamp">${mmss(h.start)}–${mmss(h.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${h.why}</p></div>
@@ -160,6 +201,8 @@
        <p class="small slate">Use ${mmss(h.start)}–${mmss(h.end)} for TikTok and Reels. Second choices: ${h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' and ')}.</p>`, lockOf('hook') || linkScan());
   }
   function single() {
+    if (real && S.single && S.single.real) return sec('sec-single', 'Which song should be my single?', 'Pick 2–5 of your scans, links or uploads. We compare them market by market. It uses no tracks.', 'Pro.',
+      '<div data-single-picker><p class="slate">Loading your scans…</p></div>');
     const rows = orSample('single'), score = r => CC.reduce((a, c) => a + r.fit[c], 0) - r.crowd / 100;
     const best = rows.reduce((b, r) => score(r) > score(b) ? r : b, rows[0]);
     const cell = v => `<span class="${v >= 1.2 ? 'hi' : v < .8 ? 'lo' : ''}">${v.toFixed(1)}×</span>`;
@@ -218,11 +261,16 @@
     // A real report says it: { locked: 'pro' } (not on Pro) or { locked: 'upload' } (Pro, but the hook needs the file).
     const lk = real ? lockOf('teaser') : null;
     if (real) pro = lk !== 'pro';
-    const h = lk || lockOf('hook') ? SAMPLE.hook : S.hook;
+    const mine = real && !lk && S.teaser && S.teaser.audioUrl;
+    const h = mine ? S.teaser : lk || lockOf('hook') ? SAMPLE.hook : S.hook;
+    const LOST = { file_deleted: 'We delete uploaded files 30 days after the scan. Upload it again with “Update version” to make a teaser.',
+      unavailable: 'We couldn’t load your file just now. Reload the page in a minute.' };
     return sec('sec-teaser', 'Teaser video', `A 9:16 clip of your hook (${mmss(h.start)}–${mmss(h.end)}) in your sound card’s look, ready to post.`, 'Pro.',
       `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser">${stars()}<div class="t">${esc(S.track.title)}</div><div class="a">${esc(S.track.artist)}</div>
-         <div class="big" style="font-size:2rem">${mmss(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
-       <div class="side-note">${lk === 'upload' ? `<p class="slate">Your teaser is cut from the hook, so it needs the uploaded file.</p>`
+         <div class="big" style="font-size:2rem">${mmssR(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
+       <div class="side-note">${mine ? `<div><button class="btn" data-teaser-make>Make the video</button></div><p class="slate">We play the hook and record it with this animation, in your browser: it takes as long as the hook (${Math.round(h.end - h.start)} s). Keep this tab open.</p><p class="micro" data-teaser-status></p>`
+         : LOST[lk] ? `<p class="slate">${LOST[lk]}</p>`
+         : lk === 'upload' ? `<p class="slate">Your teaser is cut from the hook, so it needs the uploaded file.</p>`
          : pro ? `<button class="btn" data-play>Play preview</button>` : `<p><b>Teaser videos come with Pro.</b></p><p class="slate">You get one for every track you scan, cut to your hook, with your title and sound.</p><div><a class="btn" href="#plan">See Pro</a></div>`}</div></div>`,
       lk === 'upload' ? 'upload' : false);
   }
@@ -296,7 +344,34 @@
   }
 
   /* ── Trivia + coming soon ── */
+  const TRIVIA_WHY = {
+    not_pro: 'Featured spots come with Pro.',
+    no_clip_or_mood: 'Trivia needs a playable 30-second clip and a mood for the track, and we don’t have both for this one yet.',
+    top_artist: 'Featured spots are for new artists, and this artist has more Deezer fans than our top-artist cutoff',
+    fans_unknown: 'Deezer hasn’t given us this artist’s fan count yet. We check again every night.',
+    cutoff_pending: 'We’re still working out today’s top-artist cutoff. We check again every night.',
+  };
+  function triviaReal(T) {
+    const why = r => r === 'top_artist' ? `${TRIVIA_WHY.top_artist}${typeof T.topCutoff === 'number' ? ` (${fmt(T.topCutoff)})` : ''}.` : TRIVIA_WHY[r] || '';
+    const days = T.firstDay ? `${pretty(T.firstDay)}${T.lastDay && T.lastDay !== T.firstDay ? ` to ${pretty(T.lastDay)}` : ''}` : '';
+    const head = {
+      waiting: `<p><b>In the queue.</b> One track is featured a day, first come, first served, for ${T.days} days each.</p>`,
+      live: `<p><b>Featured now:</b> day ${T.daysFeatured} of ${T.days}${days ? ` (${days})` : ''}.</p>`,
+      done: `<p><b>Featured ${T.daysFeatured} ${T.daysFeatured === 1 ? 'day' : 'days'}</b>${days ? ` (${days})` : ''}.${T.reason ? ' ' + why(T.reason) : ''}</p>`,
+      unavailable: `<p><b>Not featured.</b> ${why(T.reason)}</p>`,
+    }[T.state] || '';
+    const enough = T.players >= MIN && T.moodGuess && T.moodGuess.length;
+    const stats_ = T.state === 'live' || T.state === 'done' ? (enough
+      ? `<dl class="figs"><div class="fig"><dt>Players who heard it</dt><dd class="num">${fmt(T.players)}</dd><small>${fmt(T.rounds)} answers</small></div>
+         <div class="fig"><dt>Knew it already</dt><dd class="num">${T.recognised ?? '–'}${T.recognised == null ? '' : '%'}</dd><small>had it in their library or played it before</small></div>
+         <div class="fig"><dt>Guessed its mood</dt><dd class="num">${T.correctPct ?? '–'}${T.correctPct == null ? '' : '%'}</dd><small>matched how most people hear it</small></div></dl>
+       <div class="bars">${T.moodGuess.map(([m, n]) => bar(m, n, n + '%', 2)).join('')}</div>`
+      : `<div class="thin"><strong>${fmt(T.players || 0)} ${T.players === 1 ? 'player' : 'players'} so far.</strong> We show the results once at least ${MIN} people have played your round.</div>`) : '';
+    return sec('sec-trivia', 'Featured in MusicDude trivia', `For ${T.days} days your track plays in the Daily Drop, always labelled “Featured new artist”. Only people who chose to play hear it.`, 'Pro. Real players, counted once each.',
+      `${head}${stats_}<p class="micro">So far ${fmt(stats.triviaPlayers)} people have finished ${fmt(stats.triviaGames)} trivia games on MusicDude.</p>`);
+  }
   function trivia() {
+    if (real && S.trivia && S.trivia.real && S.trivia.state) return triviaReal(S.trivia);
     const T = orSample('trivia');
     return sec('sec-trivia', 'Featured in MusicDude trivia', `For ${T.days} days your track plays in daily trivia rounds, always labelled “Featured new artist”. Only people who chose to play hear it.`, `Pro. Results are ${ph('placeholders')}`,
       `<dl class="figs"><div class="fig"><dt>Players who heard it</dt><dd class="num">${fmt(T.players)}</dd><small>${fmt(T.rounds)} rounds</small></div>

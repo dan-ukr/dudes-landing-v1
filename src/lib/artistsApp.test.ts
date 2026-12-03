@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canRedo, tracksLeft, usageText, scanErrorText, type Me } from './artistsApp';
+import { canRedo, tracksLeft, usageText, scanErrorText, checkUploadFile, durationError, pickVideoType, type Me } from './artistsApp';
 
 const me = (o: Partial<Me> = {}): Me => ({ email: 'a@b.c', plan: 'free', tracksUsed: 0, tracksAllowed: 1, monthResetsAt: null,
   redoLeftToday: 1, adultConfirmed: true, paymentsLive: false, ...o });
@@ -34,5 +34,33 @@ describe('plan wording', () => {
     expect(scanErrorText('no_preview')).toMatch(/no 30-second preview/);
     expect(scanErrorText('weird', 'fallback')).toBe('fallback');
     expect(scanErrorText(undefined)).toMatch(/our side/);
+  });
+});
+
+describe('uploads', () => {
+  it('accepts the four formats and sends a type the API allows', () => {
+    expect(checkUploadFile('Demo.MP3', 'audio/mpeg', 5e6)).toEqual({ ok: true, contentType: 'audio/mpeg' });
+    expect(checkUploadFile('mix.wav', 'audio/x-wav', 5e6)).toEqual({ ok: true, contentType: 'audio/x-wav' });
+    expect(checkUploadFile('take.flac', '', 5e6)).toEqual({ ok: true, contentType: 'audio/flac' });       // no type from the browser
+    expect(checkUploadFile('song.m4a', 'video/mp4', 5e6)).toEqual({ ok: true, contentType: 'audio/mp4' }); // a type the API would refuse
+  });
+  it('refuses other files, empty ones and anything over 50 MB', () => {
+    expect(checkUploadFile('song.ogg', 'audio/ogg', 5e6).ok).toBe(false);
+    expect(checkUploadFile('song.mp3', 'audio/mpeg', 50 * 1024 * 1024 + 1).ok).toBe(false);
+    expect(checkUploadFile('song.mp3', 'audio/mpeg', 0).ok).toBe(false);
+  });
+  it('checks the duration only when the browser could read it', () => {
+    expect(durationError(601)).toMatch(/10 minutes/);
+    expect(durationError(10)).toMatch(/15 seconds/);
+    expect(durationError(200)).toBeNull();
+    expect(durationError(NaN)).toBeNull();
+  });
+});
+
+describe('pickVideoType', () => {
+  it('prefers MP4, falls back to WebM, or nothing', () => {
+    expect(pickVideoType(m => m.startsWith('video/mp4'))).toEqual({ mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' });
+    expect(pickVideoType(m => m === 'video/webm')).toEqual({ mime: 'video/webm', ext: 'webm' });
+    expect(pickVideoType(() => false)).toBeNull();
   });
 });
