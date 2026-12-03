@@ -109,8 +109,6 @@ export const ui = {
     'team.daniil.bio': 'MSc in Computing for Data Science, ex-Eurac Research ML intern. Built pricing and classification models long before DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Software engineer who ships — from real-time auction platforms to teaching the next generation of coders.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': "Generated ~90% of WeatherDude's pre-launch traction on €98.50 and zero agency.",
 
     'contact.title': 'Get in Touch',
     'contact.subtitle': 'Questions, feedback, or just want to say hi?',
@@ -123,8 +121,6 @@ export const ui = {
     'founders.daniil.languages': 'English, French, Ukrainian, Russian, Belarusian',
     'founders.alexei.topics': 'Software Development, JavaScript, Web Design, Website Development',
     'founders.alexei.languages': 'English, Italian, German',
-    'founders.fiorella.topics': 'Digital Marketing, Content Creation, Advertising, Startup Management',
-    'founders.fiorella.languages': 'English, Italian, Spanish',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -356,8 +352,6 @@ export const ui = {
     'team.daniil.bio': 'Магістр Computing for Data Science, колишній ML-стажер в Eurac Research. Будував моделі ціноутворення й класифікації задовго до DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Інженер, який реально випускає продукти — від реалтайм-платформи аукціонів до викладання програмування наступному поколінню.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Забезпечила ~90% дозапускового трафіку WeatherDude за €98,50 і без жодного агентства.',
 
     'contact.title': "Зв'яжись з нами",
     'contact.subtitle': 'Питання, фідбек чи просто хочеш привітатись?',
@@ -370,8 +364,6 @@ export const ui = {
     'founders.daniil.languages': 'Англійська, Французька, Українська, Російська, Білоруська',
     'founders.alexei.topics': 'Розробка ПЗ, JavaScript, Веб-дизайн, Розробка сайтів',
     'founders.alexei.languages': 'Англійська, Італійська, Німецька',
-    'founders.fiorella.topics': 'Digital-маркетинг, Створення контенту, Реклама, Управління стартапами',
-    'founders.fiorella.languages': 'Англійська, Італійська, Іспанська',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -602,8 +594,6 @@ export const ui = {
     'team.daniil.bio': 'Magister Computing for Data Science, były stażysta ML w Eurac Research. Budował modele wyceny i klasyfikacji na długo przed DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Inżynier, który realnie wypuszcza produkty — od platformy aukcyjnej w czasie rzeczywistym po uczenie programowania kolejnego pokolenia.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Wygenerowała ~90% ruchu WeatherDude przed premierą za 98,50 € i bez agencji.',
 
     'contact.title': 'Napisz do nas',
     'contact.subtitle': 'Pytania, feedback, czy po prostu chcesz się przywitać?',
@@ -616,8 +606,6 @@ export const ui = {
     'founders.daniil.languages': 'Angielski, Francuski, Ukraiński, Rosyjski, Białoruski',
     'founders.alexei.topics': 'Tworzenie oprogramowania, JavaScript, Web Design, Tworzenie stron',
     'founders.alexei.languages': 'Angielski, Włoski, Niemiecki',
-    'founders.fiorella.topics': 'Marketing cyfrowy, Tworzenie treści, Reklama, Zarządzanie startupami',
-    'founders.fiorella.languages': 'Angielski, Włoski, Hiszpański',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -848,8 +836,6 @@ export const ui = {
     'team.daniil.bio': 'Laurea magistrale in Computing for Data Science, ex tirocinante ML a Eurac Research. Ha costruito modelli di pricing e classificazione ben prima di DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': "Ingegnere che rilascia davvero prodotti — da piattaforme d'asta in tempo reale all'insegnamento di informatica alla prossima generazione.",
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Ha generato ~90% della trazione pre-lancio di WeatherDude con €98,50 e zero agenzie.',
 
     'contact.title': 'Contattaci',
     'contact.subtitle': 'Domande, feedback o vuoi solo salutarci?',
@@ -862,8 +848,6 @@ export const ui = {
     'founders.daniil.languages': 'Inglese, Francese, Ucraino, Russo, Bielorusso',
     'founders.alexei.topics': 'Sviluppo software, JavaScript, Web Design, Sviluppo siti web',
     'founders.alexei.languages': 'Inglese, Italiano, Tedesco',
-    'founders.fiorella.topics': 'Marketing digitale, Creazione di contenuti, Pubblicità, Gestione startup',
-    'founders.fiorella.languages': 'Inglese, Italiano, Spagnolo',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -1094,8 +1078,6 @@ export const ui = {
     'team.daniil.bio': 'MSc Computing for Data Science, ehemaliger ML-Praktikant bei Eurac Research. Baute Pricing- und Klassifikationsmodelle lange vor DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Software-Engineer, der wirklich liefert — von Echtzeit-Auktionsplattformen bis zum Informatikunterricht für die nächste Generation.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Erzeugte ~90 % der Vorlaunch-Reichweite von WeatherDude mit €98,50 und ganz ohne Agentur.',
 
     'contact.title': 'Kontaktiere uns',
     'contact.subtitle': 'Fragen, Feedback oder willst einfach Hallo sagen?',
@@ -1108,8 +1090,6 @@ export const ui = {
     'founders.daniil.languages': 'Englisch, Französisch, Ukrainisch, Russisch, Belarussisch',
     'founders.alexei.topics': 'Softwareentwicklung, JavaScript, Web-Design, Website-Entwicklung',
     'founders.alexei.languages': 'Englisch, Italienisch, Deutsch',
-    'founders.fiorella.topics': 'Digitales Marketing, Content-Erstellung, Werbung, Startup-Management',
-    'founders.fiorella.languages': 'Englisch, Italienisch, Spanisch',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -1340,8 +1320,6 @@ export const ui = {
     'team.daniil.bio': 'MSc en Computing for Data Science, ex becario de ML en Eurac Research. Construyó modelos de pricing y clasificación mucho antes de DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Ingeniero que de verdad lanza productos — de plataformas de subastas en tiempo real a enseñar programación a la próxima generación.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Generó ~90% de la tracción pre-lanzamiento de WeatherDude con €98,50 y cero agencias.',
 
     'contact.title': 'Ponte en contacto',
     'contact.subtitle': '¿Preguntas, feedback o solo quieres saludar?',
@@ -1354,8 +1332,6 @@ export const ui = {
     'founders.daniil.languages': 'Inglés, Francés, Ucraniano, Ruso, Bielorruso',
     'founders.alexei.topics': 'Desarrollo de software, JavaScript, Diseño web, Desarrollo de sitios web',
     'founders.alexei.languages': 'Inglés, Italiano, Alemán',
-    'founders.fiorella.topics': 'Marketing digital, Creación de contenido, Publicidad, Gestión de startups',
-    'founders.fiorella.languages': 'Inglés, Italiano, Español',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -1586,8 +1562,6 @@ export const ui = {
     'team.daniil.bio': 'Mestrado em Computing for Data Science, ex-estagiário de ML na Eurac Research. Construiu modelos de pricing e classificação muito antes da DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Engenheiro que realmente lança produtos — de plataformas de leilão em tempo real a ensinar informática à próxima geração.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Gerou ~90% da tração pré-lançamento do WeatherDude com €98,50 e zero agências.',
 
     'contact.title': 'Fala Connosco',
     'contact.subtitle': 'Perguntas, feedback ou só queres dizer olá?',
@@ -1600,8 +1574,6 @@ export const ui = {
     'founders.daniil.languages': 'Inglês, Francês, Ucraniano, Russo, Bielorrusso',
     'founders.alexei.topics': 'Desenvolvimento de software, JavaScript, Web Design, Desenvolvimento de websites',
     'founders.alexei.languages': 'Inglês, Italiano, Alemão',
-    'founders.fiorella.topics': 'Marketing digital, Criação de conteúdo, Publicidade, Gestão de startups',
-    'founders.fiorella.languages': 'Inglês, Italiano, Espanhol',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -1832,8 +1804,6 @@ export const ui = {
     'team.daniil.bio': 'Master Computing for Data Science, ex-stagiaire ML chez Eurac Research. A construit des modèles de pricing et de classification bien avant DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': "Ingénieur qui livre vraiment — des plateformes d'enchères en temps réel à l'enseignement de l'informatique à la prochaine génération.",
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': "A généré ~90% de la traction avant-lancement de WeatherDude avec 98,50 € et zéro agence.",
 
     'contact.title': 'Contacte-nous',
     'contact.subtitle': 'Des questions, un retour, ou juste envie de dire bonjour ?',
@@ -1846,8 +1816,6 @@ export const ui = {
     'founders.daniil.languages': 'Anglais, Français, Ukrainien, Russe, Biélorusse',
     'founders.alexei.topics': 'Développement logiciel, JavaScript, Web Design, Développement de sites web',
     'founders.alexei.languages': 'Anglais, Italien, Allemand',
-    'founders.fiorella.topics': 'Marketing digital, Création de contenu, Publicité, Gestion de startups',
-    'founders.fiorella.languages': 'Anglais, Italien, Espagnol',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
@@ -2078,8 +2046,6 @@ export const ui = {
     'team.daniil.bio': 'Магістр Computing for Data Science, былы ML-стажор у Eurac Research. Будаваў мадэлі цэнаўтварэння і класіфікацыі задоўга да DUDES.',
     'team.alexei.role': 'CTO',
     'team.alexei.bio': 'Інжынер, які сапраўды выпускае прадукты — ад рэалтайм-платформы аўкцыёнаў да выкладання праграмавання наступнаму пакаленню.',
-    'team.fiorella.role': 'Head of Growth & Content',
-    'team.fiorella.bio': 'Забяспечыла ~90% дазапускавага трафіку WeatherDude за €98,50 і без аніводнага агенцтва.',
 
     'contact.title': 'Звяжыся з намі',
     'contact.subtitle': 'Пытанні, фідбэк ці проста хочаш павітацца?',
@@ -2092,8 +2058,6 @@ export const ui = {
     'founders.daniil.languages': 'Англійская, Французская, Украінская, Руская, Беларуская',
     'founders.alexei.topics': 'Распрацоўка ПЗ, JavaScript, Вэб-дызайн, Распрацоўка сайтаў',
     'founders.alexei.languages': 'Англійская, Італьянская, Нямецкая',
-    'founders.fiorella.topics': 'Лічбавы маркетынг, Стварэнне кантэнту, Рэклама, Кіраванне стартапамі',
-    'founders.fiorella.languages': 'Англійская, Італьянская, Іспанская',
 
     'footer.madeby': 'Made by Dudes, Bolzano, Italy, 2026',
     'footer.secured': 'Secured by Cloudflare',
