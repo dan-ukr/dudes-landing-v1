@@ -432,6 +432,12 @@ export function start() {
     const btn = document.querySelector<HTMLButtonElement>('[data-teaser-make]');
     if (!btn) return;
     const status = document.querySelector<HTMLElement>('[data-teaser-status]')!;
+    // Changing the picture or pressing "Play preview" goes back to the live preview: the made video is out of date.
+    const side = btn.closest('.side-note');
+    const backToPreview = () => document.querySelector('#teaser video')?.remove();
+    side?.addEventListener('change', backToPreview);
+    side?.addEventListener('drop', backToPreview);
+    side?.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('[data-teaser-make], a[download]')) backToPreview(); });
     btn.addEventListener('click', async () => {
       const inp = Report.teaserInput(), id = current?.id;
       if (!inp || !id) return;
@@ -453,6 +459,15 @@ export function start() {
         const a = document.createElement('a'), name = `${(rep.track.title || 'teaser').replace(/[^\w\- ]+/g, '').trim() || 'teaser'}-teaser.${ext}`;
         a.href = URL.createObjectURL(blob); a.download = name; a.className = 'btn line'; a.textContent = T('Download {fmt}', { fmt: ext.toUpperCase() });
         status.textContent = ''; status.parentElement?.querySelector('a[download]')?.remove(); status.parentElement?.insertBefore(a, status.nextSibling);
+        // Play the result right in the frame, with the browser's own controls.
+        const frame = document.getElementById('teaser');
+        if (frame) {
+          frame.querySelector('video')?.remove();
+          const v = document.createElement('video');
+          v.src = a.href; v.controls = true; v.playsInline = true; v.preload = 'auto';
+          v.setAttribute('aria-label', T('Your teaser video'));
+          frame.appendChild(v);
+        }
         btn.textContent = T('Make it again');
       } catch (x) { status.textContent = (x as Error).message; }
       btn.disabled = false;

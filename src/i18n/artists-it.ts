@@ -234,6 +234,7 @@ const it: Record<string, string> = Object.fromEntries([
   [`Recording… {pct}%`, `Registrazione… {pct}%`],
   [`Download {fmt}`, `Scarica {fmt}`],
   [`Make it again`, `Rifallo`],
+  [`Your teaser video`, `Il tuo video teaser`],
   [`Redoing…`, `Lo rifaccio…`],
   [`Checkout isn’t available right now. Try again in a minute.`, `Il pagamento non è disponibile in questo momento. Riprova tra un minuto.`],
   [`That option isn’t on sale right now.`, `Questa opzione non è in vendita al momento.`],

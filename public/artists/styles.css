@@ -234,6 +234,8 @@ table.cmp td:first-child { padding-left: 12px; }
 /* The teaser's frame: teaser.js draws the video into it (a poster, or a silent play) */
 .vframe.tz { padding: 0; }
 .vframe.tz canvas { display: block; width: 100%; height: 100%; }
+/* The video just made, played in the frame (artists-app.ts wireTeaser); any edit returns to the live preview. */
+.vframe.tz video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--canvas); }
 .tz-btns { display: flex; flex-wrap: wrap; gap: 12px; }
 /* The picture box: a square cover frame (drag to move, zoom), a file button, drop anywhere on the box */
 .pic { display: grid; gap: 12px; padding: var(--s2); border: 1px dashed var(--line); border-radius: 16px; transition: border-color .2s, background .2s; }

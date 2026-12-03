@@ -390,6 +390,7 @@
     const lead = ts.querySelector('.rs-side > p');
     if (lead) lead.textContent = teaserLead('upload', { start: s, end: e });
     if (tzPlayer) tzPlayer.set(teaserScene());
+    ts.querySelector('#teaser video')?.remove(); // a made video is out of date once the window moves
   }
   /* ── Why this part (an upload's hook finder): facts measured on the song for the chosen window (ML
    * artist_audio.window_reasons), and the catalogue tracks whose 30-s store previews sound closest to it
