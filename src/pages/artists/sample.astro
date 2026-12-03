@@ -1,6 +1,7 @@
 ---
 // artists.somedudes.xyz/sample (and /it, /fr, /es): the prototype's dashboard as a read-only sample report.
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsLangSwitch from '../../components/ArtistsLangSwitch.astro';
 import ArtistsPricing from '../../components/ArtistsPricing.astro';
 import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
 import { LOCALE, prefix, translator } from '../../i18n/artists';
@@ -24,6 +25,7 @@ const scanned = new Date('2026-12-02T12:00:00Z').toLocaleDateString(LOCALE[lang]
     .fresh .changed { color: var(--slate); font-size: .9375rem; }
     .panel { padding-top: var(--s8); scroll-margin-top: var(--s3); }
     .panel > h2 { margin-bottom: var(--s2); }
+    .topline { display: flex; justify-content: flex-end; margin-bottom: var(--s2); }
     [hidden] { display: none !important; }
   </style>
 
@@ -46,6 +48,7 @@ const scanned = new Date('2026-12-02T12:00:00Z').toLocaleDateString(LOCALE[lang]
     </aside>
 
     <main class="main">
+      <div class="topline"><ArtistsLangSwitch lang={lang} path="/sample" /></div>
       <section id="top" style="scroll-margin-top:var(--s3)">
         <div class="sample-banner"><b>{t('Sample report')}</b><span>{t('A real scan of a track from our catalogue, not a customer’s. Read-only: scan your own track for free.')}</span><a class="btn sm" href={`${b}/login?mode=register`}>{t('Start free')}</a></div>
         <div class="head">

@@ -92,7 +92,7 @@
     return sec('sec-profile', t('Sound profile'), t('Read from the audio itself, not from tags or playlists.'), t('Compared with {n} analysed tracks. Free.', { n: fmtK(analysed()) }),
       `<dl class="figs">${figs.map(([l, v, n]) => `<div class="fig"><dt>${l}</dt><dd class="num">${v}</dd><small>${n}</small></div>`).join('')}</dl>
        ${p.tags.length ? `<div><p class="small slate" style="margin-bottom:12px">${t('How its closest sound-alikes are tagged')}</p>
-         <div class="bars">${p.tags.map(([t, n]) => bar(t, n / p.neighbours * 100, Math.round(n / p.neighbours * 100) + '%', 4)).join('')}</div></div>` : ''}`);
+         <div class="bars">${p.tags.map(([tag, n]) => bar(tag, n / p.neighbours * 100, Math.round(n / p.neighbours * 100) + '%', 4)).join('')}</div></div>` : ''}`);
   }
   function market(opts = {}) {
     // On Free the API sends a summary: crowding and fit, no closest list and no lanes.
@@ -198,16 +198,16 @@
   function waveSvg() {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const h = orSample('hook'), D = lockOf('hook') ? SAMPLE.durationSec : S.durationSec, W = 860, H = 140, bw = W / D;
-    const env = t => t < 10 ? .3 : t < 38 ? .5 : t < 55 ? .8 : t < 72 ? .55 : t < 91 ? .95 : t < 110 ? .45 : t < 128 ? .55 : t < 146 ? .9 : .6 - (t - 146) / 26 * .4;
+    const env = sec => sec < 10 ? .3 : sec < 38 ? .5 : sec < 55 ? .8 : sec < 72 ? .55 : sec < 91 ? .95 : sec < 110 ? .45 : sec < 128 ? .55 : sec < 146 ? .9 : .6 - (sec - 146) / 26 * .4;
     let s = '';
-    for (let t = 0; t < D; t++) {
-      const a = Math.max(.06, env(t) * (.7 + rnd() * .3)), bh = a * (H - 30);
-      const inHook = t >= h.start && t < h.end;
-      s += `<rect x="${(t * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${(bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
+    for (let sec = 0; sec < D; sec++) {
+      const a = Math.max(.06, env(sec) * (.7 + rnd() * .3)), bh = a * (H - 30);
+      const inHook = sec >= h.start && sec < h.end;
+      s += `<rect x="${(sec * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${(bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
     }
     h.alt.forEach(([a, b]) => s += `<line x1="${a * bw}" x2="${b * bw}" y1="${H - 22}" y2="${H - 22}" stroke="#7F91AE" stroke-width="2"/>`);
     s += `<line x1="${h.start * bw}" x2="${h.end * bw}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
-    for (let t = 0; t <= D; t += 30) s += `<text x="${t * bw}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(t)}</text>`;
+    for (let sec = 0; sec <= D; sec += 30) s += `<text x="${sec * bw}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(sec)}</text>`;
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Waveform with the hook from {a} to {b} highlighted', { a: mmss(h.start), b: mmss(h.end) })}">${s}</svg>`;
   }
   // Real hook finder (an upload): { start, end, durationSec, waveform[400], curve[400] }.
@@ -216,13 +216,13 @@
     const W = 860, H = 140, wf = h.waveform || [], n = wf.length || 1, bw = W / n, D = h.durationSec || S.durationSec;
     let s = '';
     wf.forEach((v, i) => {
-      const t = (i + .5) / n * D, bh = Math.max(.04, v) * (H - 30), inHook = t >= h.start && t < h.end;
+      const sec = (i + .5) / n * D, bh = Math.max(.04, v) * (H - 30), inHook = sec >= h.start && sec < h.end;
       s += `<rect x="${(i * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${Math.max(1, bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
     });
     if ((h.curve || []).length) s += `<polyline fill="none" stroke="#59C7FF" stroke-opacity=".7" stroke-width="1.5" points="${h.curve.map((v, i) => `${(i * W / (h.curve.length - 1 || 1)).toFixed(1)},${((1 - v) * (H - 34) + 2).toFixed(1)}`).join(' ')}"/>`;
     s += `<line x1="${h.start / D * W}" x2="${h.end / D * W}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
     const step = D > 300 ? 60 : 30;
-    for (let t = 0; t <= D; t += step) s += `<text x="${t / D * W}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(t)}</text>`;
+    for (let sec = 0; sec <= D; sec += step) s += `<text x="${sec / D * W}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(sec)}</text>`;
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Waveform with the hook from {a} to {b} highlighted; the blue line is the hook score', { a: mmssR(h.start), b: mmssR(h.end) })}">${s}</svg>`;
   }
   function hook() {

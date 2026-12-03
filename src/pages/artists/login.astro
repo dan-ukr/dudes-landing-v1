@@ -4,6 +4,7 @@
 // ?mode=register opens "Create account"; ?plan=pro|release (the pricing buttons) signs up first, then /app opens that
 // checkout (/app?buy=…).
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsLangSwitch from '../../components/ArtistsLangSwitch.astro';
 import { prefix, translator } from '../../i18n/artists';
 export const prerender = false;
 const lang = Astro.locals.lang ?? 'en';
@@ -29,7 +30,7 @@ const t = translator(lang), b = prefix(lang);
 
   <header class="topbar">
     <a class="brand" href={`${b}/`}><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
-    <nav><a class="textlink" href={`${b}/`}>{t('Back')}</a></nav>
+    <nav><ArtistsLangSwitch lang={lang} path="/login" /><a class="textlink" href={`${b}/`}>{t('Back')}</a></nav>
   </header>
   <main class="wrap auth">
     <aside>

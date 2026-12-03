@@ -73,6 +73,13 @@ On somedudes.xyz, `/artists*` pages answer 404. Shared assets (prototype styles,
 live in `public/artists/`. Live counters come from `GET https://musicdude-bcwt.onrender.com/public/artists/stats`,
 with the snapshot in `public/artists/data.js` as fallback.
 
+Languages: English unprefixed, Italian/French/Spanish under `/it`, `/fr`, `/es` (hreflang alternates). An unprefixed
+page redirects to the visitor's remembered pick (cookie `md_lang`, set by the EN/IT/FR/ES switcher) or browser language.
+`src/worker.ts` (the Worker entry) hands the artists host's `/it`, `/fr`, `/es` home pages to the middleware, since
+somedudes.xyz has static pages at those paths.
+Strings: `src/i18n/artists-{it,fr,es}.ts`, keyed by the English text (missing = English). Browser scripts read them
+from `window.MD_T` / `mdT()` (set by `ArtistsLayout.astro`).
+
 Local preview: `npm run build && npx wrangler dev`, then open `http://artists.localhost:8787/` (artists host) and
 `http://localhost:8787/` (somedudes.xyz).
 

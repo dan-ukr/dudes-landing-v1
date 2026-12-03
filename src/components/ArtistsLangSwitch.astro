@@ -1,0 +1,18 @@
+---
+// EN / IT / FR / ES for artists.somedudes.xyz. A pick is remembered (cookie md_lang, read by src/middleware.ts) and
+// keeps the page's query (?scan=… on /app).
+import { LANGS, LANG_NAME, prefix, translator, type Lang } from '../i18n/artists';
+interface Props { lang: Lang; path: string }
+const { lang, path } = Astro.props;
+const href = (l: Lang) => prefix(l) + (path === '/' && l !== 'en' ? '' : path);
+---
+<nav class="langs" aria-label={translator(lang)('Language')}>
+  {LANGS.map(l => <a href={href(l)} hreflang={l} lang={l} title={LANG_NAME[l]} data-lang={l} aria-current={l === lang ? 'true' : undefined}>{l.toUpperCase()}</a>)}
+</nav>
+<script is:inline>
+  document.querySelectorAll('.langs a[data-lang]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    document.cookie = `md_lang=${a.dataset.lang}; path=/; max-age=31536000; samesite=lax`;
+    location.href = a.getAttribute('href') + location.search + location.hash;
+  }));
+</script>

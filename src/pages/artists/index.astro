@@ -2,6 +2,7 @@
 // artists.somedudes.xyz/ (rewritten here by src/middleware.ts; /it, /fr, /es for the other languages).
 // Port of the approved prototype's index.html.
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsLangSwitch from '../../components/ArtistsLangSwitch.astro';
 import ArtistsPricing from '../../components/ArtistsPricing.astro';
 import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
 import { prefix, translator } from '../../i18n/artists';
@@ -40,12 +41,12 @@ const t = translator(lang), b = prefix(lang);
     footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
     footer a { color: var(--slate); }
     .topbar nav { flex-wrap: wrap; justify-content: flex-end; }
-    @media (max-width: 420px) { .topbar .textlink { display: none; } }
+    @media (max-width: 420px) { .topbar .textlink { display: none; } .topbar .brand { flex-shrink: 0; } .topbar .btn.sm { padding: 0 12px; font-size: .875rem; } }
   </style>
 
   <header class="topbar">
     <a class="brand" href={`${b}/`}><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
-    <nav><a class="textlink" href={`${b}/login`}>{t('Log in')}</a><a class="btn sm" href={`${b}/login?mode=register`}>{t('Start free')}</a></nav>
+    <nav><ArtistsLangSwitch lang={lang} path="/" /><a class="textlink" href={`${b}/login`}>{t('Log in')}</a><a class="btn sm" href={`${b}/login?mode=register`}>{t('Start free')}</a></nav>
   </header>
 
   <main class="wrap">

@@ -9,6 +9,7 @@ export default defineConfig({
   })],
   output: "server",
   adapter: cloudflare({
-    imageService: "passthrough"
+    imageService: "passthrough",
+    workerEntryPoint: { path: "src/worker.ts" }, // artists.somedudes.xyz /it /fr /es home pages (see the file)
   }),
 });

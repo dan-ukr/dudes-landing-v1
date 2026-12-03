@@ -1,8 +1,11 @@
 import { defineMiddleware } from 'astro:middleware';
+import { splitLang, preferredLang } from './lib/artistsRoute';
 
 // artists.somedudes.xyz is served by this same Worker. Static files (public/) never reach this code,
 // so somedudes.xyz is unaffected apart from /artists* pages, which only exist on the artists host.
 // Locally, http://artists.localhost:<port>/ behaves like the artists host.
+// Languages: English at /…, Italian/French/Spanish at /it/…, /fr/…, /es/… (locals.lang for the page). An unprefixed
+// page sends the visitor to their remembered language (cookie md_lang) or, failing that, their browser's.
 
 const PAGES: Record<string, string> = { '/': '/artists', '/sample': '/artists/sample', '/login': '/artists/login', '/app': '/artists/app' };
 const LEGAL: Record<string, string> = {
@@ -14,18 +17,30 @@ const LEGAL: Record<string, string> = {
 export const onRequest = defineMiddleware(async (context, next) => {
   const url = context.url;
   const isArtists = url.hostname.startsWith('artists.');
-  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
 
   if (!isArtists) {
+    // /it, /fr, /es reach the Worker first (wrangler.json run_worker_first, for the artists host's home pages);
+    // on somedudes.xyz the adapter serves their static language pages before this code runs.
+    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
     if (path === '/artists' || path.startsWith('/artists/')) return new Response('Not found', { status: 404 });
     return next();
   }
 
-  if (PAGES[path]) return next(PAGES[path]);
+  const split = splitLang(url.pathname), lang = split.lang;
+  const path = lang !== 'en' && split.path === '/home' ? '/' : split.path; // /it/home: the home page (src/worker.ts)
+
+  if (PAGES[path]) {
+    if (lang === 'en' && context.request.method === 'GET') {
+      const to = preferredLang(context.request.headers.get('cookie'), context.request.headers.get('accept-language'));
+      if (to) return new Response(null, { status: 302, headers: { location: `/${to}${path === '/' ? '' : path}${url.search}`, vary: 'Accept-Language, Cookie' } });
+    }
+    (context.locals as App.Locals).lang = lang;
+    return next(PAGES[path]);
+  }
 
   const legal = LEGAL[path];
   if (legal) {
-    // The legal pages are the static files in public/ (still at somedudes.xyz/<file>.html too).
+    // The legal pages are the static files in public/ (still at somedudes.xyz/<file>.html too); English for now.
     const assets = (context.locals as App.Locals).runtime?.env?.ASSETS;
     const res = assets
       ? await assets.fetch(new URL(`/${legal}`, url)) // Workers static assets serve /<name> from <name>.html

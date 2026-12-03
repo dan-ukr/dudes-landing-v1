@@ -1,11 +1,14 @@
 // Languages of artists.somedudes.xyz. The English text is the key (as with gettext): a missing translation shows the
 // English, and anything the API sends in English (pitch texts, alerts) passes through unchanged.
+import it from './artists-it';
+import fr from './artists-fr';
+import es from './artists-es';
 
 export const LANGS = ['en', 'it', 'fr', 'es'] as const;
 export type Lang = (typeof LANGS)[number];
 export const LOCALE: Record<Lang, string> = { en: 'en-GB', it: 'it-IT', fr: 'fr-FR', es: 'es-ES' };
 export const LANG_NAME: Record<Lang, string> = { en: 'English', it: 'Italiano', fr: 'Français', es: 'Español' };
-export const DICTS: Record<Lang, Record<string, string>> = { en: {}, it: {}, fr: {}, es: {} };
+export const DICTS: Record<Lang, Record<string, string>> = { en: {}, it, fr, es };
 
 export const isLang = (v: unknown): v is Lang => typeof v === 'string' && (LANGS as readonly string[]).includes(v);
 

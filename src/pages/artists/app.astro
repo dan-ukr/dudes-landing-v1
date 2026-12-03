@@ -3,6 +3,7 @@
 // the MusicDude API: /artists/me, the scans list, a new scan (link or upload), the report, Redo, Plan and Ambassador.
 // Logged-out visitors are sent to /login (client-side: the token lives in the browser, like the app's web build).
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsLangSwitch from '../../components/ArtistsLangSwitch.astro';
 import ArtistsPricing from '../../components/ArtistsPricing.astro';
 import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
 import { prefix, translator } from '../../i18n/artists';
@@ -46,6 +47,7 @@ const logout = `<button class="textlink" type="button" data-logout style="font-s
     .state { padding: var(--s4) 0; display: grid; gap: var(--s2); max-width: 40rem; }
     .state .slate { color: var(--slate); }
     .tier .btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+    .topline { display: flex; justify-content: flex-end; margin-bottom: var(--s2); }
     [hidden] { display: none !important; }
   </style>
 
@@ -66,6 +68,7 @@ const logout = `<button class="textlink" type="button" data-logout style="font-s
     </aside>
 
     <main class="main">
+      <div class="topline"><ArtistsLangSwitch lang={lang} path="/app" /></div>
       <section id="top" style="scroll-margin-top:var(--s3)">
         <p class="small slate" id="hello"></p>
 

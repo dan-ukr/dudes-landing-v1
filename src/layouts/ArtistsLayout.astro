@@ -2,7 +2,7 @@
 // Shell for artists.somedudes.xyz (MusicDude for Artists). Separate from the somedudes.xyz layout on purpose:
 // the artists pages use the approved prototype's own styles (public/artists/styles.css).
 // Languages: English at /, Italian/French/Spanish at /it, /fr, /es (hreflang alternates for each page).
-import { DICTS, LOCALE, prefix, translator, type Lang } from '../i18n/artists';
+import { DICTS, LANGS, LOCALE, prefix, translator, type Lang } from '../i18n/artists';
 interface Props {
   title: string;
   description: string;
@@ -27,6 +27,8 @@ const t = translator(lang);
   <title>{title}</title>
   <meta name="description" content={description}>
   <link rel="canonical" href={canonical}>
+  {!noindex && LANGS.map(l => <link rel="alternate" hreflang={l} href={at(l)}>)}
+  {!noindex && <link rel="alternate" hreflang="x-default" href={at('en')}>}
   <link rel="icon" type="image/png" href="/artists/logo.png">
   <link rel="apple-touch-icon" href="/artists/logo.png">
   <meta name="theme-color" content="#080B12">

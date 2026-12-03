@@ -250,6 +250,11 @@ input.in:focus { outline: none; border-color: var(--slate); }
 .form-err { color: #FF8A8A; font-size: .875rem; min-height: 1.3em; }
 .btn[disabled] { opacity: .6; cursor: default; }
 .btn { text-align: center; line-height: 1.2; }
+/* Language switcher (EN / IT / FR / ES) */
+.langs { display: flex; gap: 10px; font-size: .8125rem; letter-spacing: .04em; }
+.langs a { color: var(--muted); text-decoration: none; }
+.langs a:hover, .langs a[aria-current="true"] { color: var(--paper); }
+.langs a[aria-current="true"] { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--you); }
 /* "Include top artists / No top artists" in the sounds-like section (the dashboard) */
 .toptabs { display: grid; gap: 8px; margin-top: var(--s2); }
 .toptabs .tabs { gap: var(--s2); }
