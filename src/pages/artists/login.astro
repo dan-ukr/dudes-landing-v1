@@ -113,8 +113,10 @@ export const prerender = false;
     const api = createClient();
     const $ = (id: string) => document.getElementById(id)!;
     const q = new URLSearchParams(location.search);
-    const next = (q.get('next') || '').startsWith('/app') ? q.get('next')! : '/app';
-    if (api.signedIn() && !q.get('plan')) location.replace(next);
+    // A pricing button (/login?mode=register&plan=pro|release) signs up first, then opens that checkout in /app.
+    const buyPlan = q.get('mode') === 'register' && (q.get('plan') === 'pro' || q.get('plan') === 'release') ? q.get('plan') : null;
+    const next = buyPlan ? `/app?buy=${buyPlan}` : (q.get('next') || '').startsWith('/app') ? q.get('next')! : '/app';
+    if (api.signedIn() && (!q.get('plan') || buyPlan)) location.replace(next);
 
     const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     const signin = $('signin') as HTMLFormElement;
@@ -248,7 +250,11 @@ export const prerender = false;
     }
     setMode(mode);
     show('account');
-    if (plan && PLAN[plan]) {
+    if (buyPlan) {
+      $('planNote').hidden = false;
+      $('planNote').textContent = `You picked ${PLAN[buyPlan]}. Create your account (or log in), then you can buy it from your dashboard.`;
+      ($('plan') as HTMLInputElement).value = buyPlan; // if they join early access instead
+    } else if (plan && PLAN[plan]) {
       ($('plan') as HTMLInputElement).value = plan;
       $('planNote').hidden = false;
       $('planNote').textContent = `You picked ${PLAN[plan]}. Launch pricing is locked for early access.`;

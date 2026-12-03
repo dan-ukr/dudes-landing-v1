@@ -483,11 +483,12 @@
   }
 
   /* Pricing (owner, 2026-12-02). No "was" prices: EU Omnibus. */
-  function pricing(cta) {
+  // cta: where the buttons go (+ ?plan=<tier>). Public pages send sign-ups ('/login?mode=register') with the start labels.
+  function pricing(cta, { start = false } = {}) {
     return `<div class="price-grid">${PRICING.tiers.map(t => `<div class="tier${t.id === 'pro' ? ' pro' : ''}"><h4>${t.name}</h4>
       <div class="amt"><b data-price="${t.id}">${t.price}</b><span data-per="${t.id}">${t.per}</span></div>
       ${t.yearly ? `<div class="billing" role="group" aria-label="Billing"><button type="button" aria-pressed="true" data-bill="m">Monthly</button><button type="button" aria-pressed="false" data-bill="y">Yearly, €69</button></div>` : ''}
-      <ul>${t.items.map(i => `<li>${i}</li>`).join('')}</ul><a class="btn${t.id === 'pro' ? '' : ' line'}" href="${cta}?plan=${t.id}">${t.cta}</a></div>`).join('')}</div>
+      <ul>${t.items.map(i => `<li>${i}</li>`).join('')}</ul><a class="btn${t.id === 'pro' ? '' : ' line'}" href="${cta}${cta.includes('?') ? '&' : '?'}plan=${t.id}">${start && t.start || t.cta}</a></div>`).join('')}</div>
       <div style="display:grid;gap:8px;margin-top:24px;max-width:44rem">
         <p><b>Founding members.</b> The first ${PRICING.founding} Pro subscribers keep the launch price for as long as they stay subscribed. After that, the price goes up as our listener base grows.</p>
         <p class="micro">Prices include VAT. For artists aged 18 and over. Payments handled by Paddle.com, our Merchant of Record.</p></div>`;

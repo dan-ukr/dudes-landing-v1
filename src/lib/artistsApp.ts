@@ -4,6 +4,8 @@ export type Plan = 'free' | 'pro' | 'admin';
 export type Me = {
   email: string; plan: Plan; tracksUsed: number; tracksAllowed: number | null; monthResetsAt: string | null;
   redoLeftToday: number | null; adultConfirmed: boolean; paymentsLive: boolean;
+  /** RevenueCat app user id for the web checkout (the same customer as the app). */
+  rcAppUserId?: string | null;
 };
 /** GET/PUT /artists/me/settings. */
 export type Settings = { watchEmails: boolean; topArtists?: 'include' | 'exclude' };
@@ -96,4 +98,16 @@ export function pickVideoType(supported: (mime: string) => boolean): { mime: str
     ['video/webm;codecs=vp9,opus', 'webm'], ['video/webm;codecs=vp8,opus', 'webm'], ['video/webm', 'webm']];
   const hit = order.find(([m]) => supported(m));
   return hit ? { mime: hit[0], ext: hit[1] } : null;
+}
+
+/** RevenueCat offering "Artists" (Paddle app): Pro monthly/yearly, a release report, an extra track (Pro only). */
+export const OFFERING_ID = 'Artists';
+export type ArtistPackages<P> = { proMonthly: P | null; proAnnual: P | null; release: P | null; extra: P | null };
+export function pickPackages<P extends { identifier: string }>(pkgs: P[]): ArtistPackages<P> {
+  const by = (id: string) => pkgs.find(p => p.identifier === id) ?? null;
+  return { proMonthly: by('$rc_monthly'), proAnnual: by('$rc_annual'), release: by('release_report'), extra: by('extra_track') };
+}
+/** After /login?mode=register&plan=…, the dashboard opens with ?buy=…: only the paid ids count. */
+export function buyIntent(raw: string | null): 'pro' | 'release' | null {
+  return raw === 'pro' || raw === 'release' ? raw : null;
 }

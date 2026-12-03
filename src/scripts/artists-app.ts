@@ -1,7 +1,8 @@
 // artists.somedudes.xyz/app — the dashboard, fed by the MusicDude API (contract: musicdude/.superpowers/sdd/artists-web).
 // The report itself is drawn by public/artists/report.js (window.Report), the same renderer as /sample.
 import { createClient, isTrackLink, type ApiError } from '../lib/artistsClient';
-import { canRedo, scanErrorText, usageText, planText, tracksLeft, checkUploadFile, durationError, type Me, type ScanItem, type Scan, type Settings } from '../lib/artistsApp';
+import type { Billing } from './artists-billing';
+import { canRedo, scanErrorText, usageText, planText, tracksLeft, checkUploadFile, durationError, buyIntent, type Me, type ScanItem, type Scan, type Settings } from '../lib/artistsApp';
 
 declare const Report: {
   render(el: HTMLElement, opts: { pro?: boolean; report?: unknown }): void;
@@ -449,10 +450,31 @@ export function start() {
     }
   });
 
-  // Plan: while payments are off (API paymentsLive false) every upgrade leads to early access, launch pricing locked.
-  // There is no checkout yet, so the buttons lead there in either case until Paddle is wired in.
+  // Plan. Payments off (API paymentsLive false): every upgrade leads to early access, launch pricing locked.
+  // Payments on: RevenueCat's Web SDK (Paddle checkout overlay), prices from the offering, then /artists/me/sync.
+  let billingP: Promise<Billing | null> | null = null;
+  function getBilling(): Promise<Billing | null> {
+    if (!me?.paymentsLive || !me.rcAppUserId) return Promise.resolve(null);
+    const id = me.rcAppUserId;
+    billingP ??= import('./artists-billing').then(m => m.loadBilling(id)).catch(e => { billingP = null; Report.toast((e as Error).message); return null; });
+    return billingP;
+  }
+  const yearly = () => $('price').querySelector('[data-bill="y"]')?.getAttribute('aria-pressed') === 'true';
+  async function startPurchase(what: 'pro' | 'release' | 'extra') {
+    const b = await getBilling();
+    if (!b) return Report.toast('Checkout isn’t available right now. Try again in a minute.');
+    const k = b.packages, pkg = what === 'release' ? k.release : what === 'extra' ? k.extra : yearly() ? k.proAnnual ?? k.proMonthly : k.proMonthly;
+    if (!pkg) return Report.toast('That option isn’t on sale right now.');
+    try {
+      if (await b.buy(pkg, me?.email) !== 'bought') return;
+      Report.toast('Payment done. Updating your plan…');
+      await api.request('/artists/me/sync', { method: 'POST', body: {} }).catch(() => {});
+      await loadMe(); await loadScan(true); // locks follow the current plan
+      Report.toast(what === 'pro' ? 'Welcome to Pro' : what === 'release' ? 'Release report added: scan a track' : 'Extra track added');
+    } catch (x) { Report.toast((x as Error).message); }
+  }
   function renderPricing() {
-    const pr = $('price');
+    const pr = $('price'), live = !!me?.paymentsLive && !!me.rcAppUserId;
     pr.innerHTML = Report.pricing('/login');
     Report.wirePricing(pr);
     const mine = me?.plan === 'free' ? 'free' : me ? 'pro' : null;
@@ -460,6 +482,27 @@ export function start() {
       const id = new URL(a.href, location.href).searchParams.get('plan');
       if (id === mine) { a.textContent = 'Your plan'; a.setAttribute('aria-disabled', 'true'); a.removeAttribute('href'); a.classList.add('line'); }
       else if (id === 'free') a.remove();
+      else if (live && (id === 'pro' || id === 'release')) {
+        a.textContent = id === 'pro' ? 'Go Pro' : 'Buy a release report';
+        a.href = '#plan'; a.addEventListener('click', e => { e.preventDefault(); void startPurchase(id); });
+      }
+    });
+    if (!live) return;
+    void getBilling().then(b => {
+      if (!b) return;
+      const k = b.packages, price = (p: typeof k.release) => p?.webBillingProduct.currentPrice.formattedPrice ?? null;
+      const set = (sel: string, v: string | null) => { const el = pr.querySelector(sel); if (el && v) el.textContent = v; };
+      set('[data-price="release"]', price(k.release));
+      const pro = () => { const y = yearly() && k.proAnnual; set('[data-price="pro"]', price(y ? k.proAnnual : k.proMonthly)); set('[data-per="pro"]', y ? 'a year' : 'a month'); };
+      set('[data-bill="y"]', price(k.proAnnual) && `Yearly, ${price(k.proAnnual)}`);
+      pro(); pr.querySelectorAll('[data-bill]').forEach(x => x.addEventListener('click', pro)); // after wirePricing's own handler
+      const extras: string[] = [];
+      if (me?.plan === 'pro' && k.extra) extras.push(`<p>Need one more track this month? <button class="btn sm line" type="button" data-buy-extra>Extra track, ${esc(price(k.extra))}</button></p>`);
+      if (me?.plan === 'pro') extras.push('<p><a class="textlink" data-manage target="_blank" rel="noopener" hidden>Manage subscription</a></p>');
+      if (extras.length) pr.insertAdjacentHTML('beforeend', `<div style="display:grid;gap:12px;margin-top:var(--s3)">${extras.join('')}</div>`);
+      pr.querySelector('[data-buy-extra]')?.addEventListener('click', () => void startPurchase('extra'));
+      const manage = pr.querySelector<HTMLAnchorElement>('[data-manage]');
+      if (manage) void b.managementUrl().then(u => { if (u) { manage.href = u; manage.hidden = false; } });
     });
   }
 
@@ -500,6 +543,15 @@ export function start() {
       await loadMe();
       await loadSettings();
       await loadScan(true);
+      // Arrived from a pricing button (/login?mode=register&plan=…): open the checkout, or say payments open soon.
+      const intent = buyIntent(new URLSearchParams(location.search).get('buy'));
+      if (intent) {
+        const u = new URL(location.href); u.searchParams.delete('buy'); history.replaceState(null, '', u);
+        $('plan').scrollIntoView();
+        const m = me as Me | null; // set by loadMe above (TypeScript can't see that)
+        if (m?.paymentsLive && m.rcAppUserId) void startPurchase(intent);
+        else Report.toast('Payments open soon. Join early access below to lock the launch price.');
+      }
     } catch (x) {
       if ((x as ApiError).status !== 401) $('hello').textContent = `${(x as Error).message} Reload the page to try again.`;
     }

@@ -70,7 +70,7 @@ export const prerender = false;
   <script is:inline src="/artists/stats.js"></script>
   <script is:inline>
     const $ = id => document.getElementById(id);
-    const pr = $('price'); pr.innerHTML = Report.pricing('/login'); Report.wirePricing(pr);
+    const pr = $('price'); pr.innerHTML = Report.pricing('/login?mode=register', { start: true }); Report.wirePricing(pr);
     $('amb').innerHTML = Report.ambassador();
 
     // Rail: sliding indicator follows the section in view; clicking a link flashes its section title.

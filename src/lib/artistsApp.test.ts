@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canRedo, tracksLeft, usageText, scanErrorText, checkUploadFile, durationError, pickVideoType, type Me } from './artistsApp';
+import { canRedo, tracksLeft, usageText, scanErrorText, checkUploadFile, durationError, pickVideoType, pickPackages, buyIntent, type Me } from './artistsApp';
 
 const me = (o: Partial<Me> = {}): Me => ({ email: 'a@b.c', plan: 'free', tracksUsed: 0, tracksAllowed: 1, monthResetsAt: null,
   redoLeftToday: 1, adultConfirmed: true, paymentsLive: false, ...o });
@@ -62,5 +62,23 @@ describe('pickVideoType', () => {
     expect(pickVideoType(m => m.startsWith('video/mp4'))).toEqual({ mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' });
     expect(pickVideoType(m => m === 'video/webm')).toEqual({ mime: 'video/webm', ext: 'webm' });
     expect(pickVideoType(() => false)).toBeNull();
+  });
+});
+
+describe('checkout packages', () => {
+  it('finds the four packages of the Artists offering by id', () => {
+    const p = (identifier: string) => ({ identifier });
+    const r = pickPackages([p('$rc_annual'), p('extra_track'), p('$rc_monthly'), p('release_report'), p('other')]);
+    expect(r.proMonthly?.identifier).toBe('$rc_monthly');
+    expect(r.proAnnual?.identifier).toBe('$rc_annual');
+    expect(r.release?.identifier).toBe('release_report');
+    expect(r.extra?.identifier).toBe('extra_track');
+    expect(pickPackages([p('$rc_monthly')]).release).toBeNull();
+  });
+  it('only paid plans open a checkout from ?buy=', () => {
+    expect(buyIntent('pro')).toBe('pro');
+    expect(buyIntent('release')).toBe('release');
+    expect(buyIntent('free')).toBeNull();
+    expect(buyIntent(null)).toBeNull();
   });
 });
