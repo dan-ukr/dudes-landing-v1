@@ -190,15 +190,19 @@ table.cmp td:first-child { padding-left: 12px; }
 .frames { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: flex-start; }
 .vframe { width: 252px; aspect-ratio: 9 / 16; border-radius: 20px; overflow: hidden; position: relative; flex: none;
   background: var(--canvas); border: 1px solid var(--line); padding: 20px 18px; display: flex; flex-direction: column; }
+.vframe > * { flex: none; } /* never squeezed: the sound map takes the room left */
 .vframe > *:not(svg) { position: relative; }
-.vframe .t { font: 700 1.5rem/1.05 var(--display); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.vframe .a { color: var(--slate); font-size: .875rem; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The card's sound map: its own box above the mood (the PNG draws the same layout, public/artists/report.js) */
-.vframe .cmap { display: block; width: 100%; height: 150px; margin-top: 12px; flex: none; }
-.vframe .big { font: 700 2.75rem/1 var(--display); letter-spacing: -.04em; color: var(--you); margin-top: auto; padding-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vframe .kv { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: start; gap: 8px; font-size: .75rem; line-height: 1.35; color: var(--slate); border-top: 1px solid var(--hair); padding-top: 7px; margin-top: 7px; }
+/* Text: report.js (cardLayout) breaks the lines to fit, one element per line, and the PNG redraws them; fonts and
+ * letter spacing here match its CF table. Nothing clips, so accents and descenders always show. */
+.vframe .t { font: 700 1.5rem/1.15 var(--display); letter-spacing: -.01em; }
+.vframe .t span, .vframe .kv b span { display: block; white-space: nowrap; }
+.vframe .a { color: var(--slate); font-size: .875rem; line-height: 1.35; margin-top: 4px; white-space: nowrap; }
+/* The card's sound map: whatever height is left, its drawing centred in it */
+.vframe .cmap { display: block; width: 100%; flex: 1 1 0; min-height: 0; margin-top: 12px; }
+.vframe .big { font: 700 2.75rem/1.15 var(--display); letter-spacing: -.02em; color: var(--you); padding-top: 12px; white-space: nowrap; }
+.vframe .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; font-size: .75rem; line-height: 1.35; color: var(--slate); border-top: 1px solid var(--hair); padding-top: 7px; margin-top: 7px; }
 .vframe .kv span { white-space: nowrap; }
-.vframe .kv b { color: var(--paper); font-weight: 600; text-align: right; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vframe .kv b { color: var(--paper); font-weight: 600; text-align: right; }
 .vframe .foot { display: flex; align-items: center; gap: 8px; margin-top: var(--s2); font-size: .6875rem; color: var(--slate); }
 .vframe .foot img { width: 20px; height: 20px; border-radius: 5px; }
 .vframe .prog { height: 2px; background: var(--line); margin-top: 12px; }

@@ -475,9 +475,81 @@
        <ol class="timeline">${P.weeks.map(([w, items]) => `<li><b>${esc(tx(w))}</b><ul>${items.map(i => `<li>${esc(tx(i))}</li>`).join('')}</ul></li>`).join('')}</ol>`, paid('plan'));
   }
 
-  /* Vertical frames: the sound card and the teaser. Layout in card units (252 × 448 on screen; the PNG is the same
-   * layout × 1080/252): title (2 lines max), artist, a 216 × 150 sound map, the mood, four rows, the footer. */
+  /* Vertical frames: the sound card and the teaser. 252 × 448 on screen; the PNG is the same layout × 1080/252.
+   * Top to bottom: title (2 lines max), artist, the sound map (takes the room left), the mood, four rows, the footer.
+   * Text lines are broken here with canvas measureText, one element per line, so nothing is clipped by CSS and the
+   * PNG (downloadCard) redraws exactly the lines the page shows. */
   const MAP_W = 216, MAP_H = 150;
+  const CARD_CW = 214; // content width: 252 − 2 × (1 px border + 18 px padding)
+  const FONT_D = '"Wix Madefor Display", "Segoe UI", system-ui, sans-serif', FONT_B = 'Inter, "Segoe UI", system-ui, sans-serif';
+  // [canvas font, letter spacing in px]: the same as .vframe in styles.css
+  const CF = { title: [`700 24px ${FONT_D}`, -.24], artist: [`400 14px ${FONT_B}`, 0], label: [`400 12px ${FONT_B}`, 0], value: [`600 12px ${FONT_B}`, 0] };
+  const moodFont = px => [`700 ${px}px ${FONT_D}`, -.02 * px], MOOD_MAX = 44, MOOD_MIN = 24;
+  let measureCtx;
+  function textW([font, ls], s) {
+    const g = measureCtx || (measureCtx = document.createElement('canvas').getContext('2d'));
+    g.font = font;
+    if ('letterSpacing' in g) g.letterSpacing = ls + 'px';
+    return g.measureText(s).width;
+  }
+  // Greedy lines over tokens (joined by spaces). A token wider than the line is split by letters (split: true).
+  // Past `max` lines the last kept line ends in "…", cut at a word (cut: true).
+  function breakLines(f, tokens, width, max) {
+    const lines = [];
+    let line = '', split = false;
+    for (let tok of tokens.filter(Boolean)) {
+      while (textW(f, tok) > width && tok.length > 1) {
+        let n = tok.length - 1;
+        while (n > 1 && textW(f, tok.slice(0, n)) > width) n--;
+        if (line) { lines.push(line); line = ''; }
+        lines.push(tok.slice(0, n)); tok = tok.slice(n); split = true;
+      }
+      const next = line ? line + ' ' + tok : tok;
+      if (!line || textW(f, next) <= width) line = next; else { lines.push(line); line = tok; }
+    }
+    if (line) lines.push(line);
+    if (lines.length <= max) return { lines, split, cut: false };
+    let last = lines[max - 1];
+    const fits = s => textW(f, s.replace(/[\s,;:(\[–-]+$/, '') + '…') <= width;
+    while (last.length > 1 && !fits(last)) last = last.includes(' ') ? last.slice(0, last.lastIndexOf(' ')) : last.slice(0, -1);
+    return { lines: [...lines.slice(0, max - 1), last.replace(/[\s,;:(\[–-]+$/, '') + '…'], split, cut: true };
+  }
+  // "Sounds like": up to 3 names on 2 lines. Drops whole names, keeping each name on one line if it can.
+  function soundsLikeLines(names, width) {
+    if (!names.length) return ['–'];
+    for (const loose of [false, true]) for (let k = names.length; k > 0; k--) {
+      const shown = names.slice(0, k), tokens = loose ? shown.join(', ').split(' ') : shown.map((n, i) => (i < k - 1 ? n + ',' : n));
+      const r = breakLines(CF.value, tokens, width, 2);
+      if (!r.cut && !r.split) return r.lines;
+    }
+    return breakLines(CF.value, names[0].split(' '), width, 2).lines;
+  }
+  function cardLayout() {
+    const p = S.profile, tr = S.track, c = S.card || {}, st = c.strongest;
+    const mood = tx(p.mood) + '.';
+    // the mood word shrinks to fit one line (24 px at least; past that it ends in "…")
+    const px = Math.max(MOOD_MIN, Math.min(MOOD_MAX, Math.floor(MOOD_MAX * (CARD_CW - 2) / textW(moodFont(MOOD_MAX), mood))));
+    const rows = [[t('Tempo'), `${p.bpm} BPM, ${tempoWord(p.tempoPct)}`], [t('Brighter than'), t('{pct}% of tracks', { pct: p.brightnessPct })],
+      [t('Sounds like'), null], [t('Strongest market'), st ? `${CNAME[st.cc]}, ${x1(st.index)}` : t('Too early to say')]].map(([l, v]) => {
+      const vw = CARD_CW - Math.ceil(textW(CF.label, l)) - 8 - 1; // 8 = the row's gap
+      return { l, v: v === null ? soundsLikeLines((c.soundsLike || []).slice(0, 3), vw) : breakLines(CF.value, String(v).split(' '), vw, 2).lines };
+    });
+    return { title: breakLines(CF.title, tx(tr.title).split(/\s+/), CARD_CW, 2).lines, artist: breakLines(CF.artist, tx(tr.artist).split(/\s+/), CARD_CW, 1).lines[0] || '',
+      mood: { text: breakLines(moodFont(px), mood.split(' '), CARD_CW, 1).lines[0], px }, rows };
+  }
+  const cardHead = L => `<div class="t">${L.title.map(s => `<span>${esc(s)}</span>`).join('')}</div><div class="a">${esc(L.artist)}</div>`;
+  // The web fonts for the card's text (Cyrillic etc. come in their own files); the lines are measured again once loaded.
+  function cardFonts() {
+    const c = S.card || {}, text = [tx(S.track.title), tx(S.track.artist), tx(S.profile.mood), ...(c.soundsLike || [])].join(' ');
+    return document.fonts ? Promise.all([CF.title[0], CF.artist[0], CF.label[0], CF.value[0], moodFont(MOOD_MAX)[0]].map(f => document.fonts.load(f, text))).catch(() => { }) : Promise.resolve();
+  }
+  function refitCards(root) {
+    cardFonts().then(() => {
+      const card = root.querySelector('#soundcard'), tz = root.querySelector('#teaser');
+      if (card) card.innerHTML = cardInner();
+      if (tz && tz.querySelector('.t')) { tz.querySelector('.a').remove(); tz.querySelector('.t').outerHTML = cardHead(cardLayout()); }
+    });
+  }
   // The 300 closest sound-alikes around the track, stretched to fill the box on both axes (outliers trimmed).
   function cardPoints(w, h, pad) {
     const near = MAP.near || [], you = MAP.you;
@@ -495,18 +567,12 @@
       ${pts.map(([a, b]) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="1.6" fill="#59C7FF" fill-opacity=".38"/>`).join('')}
       <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="18" fill="url(#mdHalo)"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" fill="none" stroke="#F2C46D" stroke-width="1.2"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.6" fill="#F2C46D"/></svg>`;
   }
-  // The sound card's four rows (shared by the card on the page and the PNG). "Sounds like": the card's own list, 3 max.
-  function cardLines() {
-    const p = S.profile, c = S.card || {};
-    const st = c.strongest;
-    return [[t('Tempo'), `${p.bpm} BPM, ${tempoWord(p.tempoPct)}`], [t('Brighter than'), t('{pct}% of tracks', { pct: p.brightnessPct })],
-      [t('Sounds like'), (c.soundsLike || []).slice(0, 3).join(', ') || '–'], [t('Strongest market'), st ? `${CNAME[st.cc]}, ${x1(st.index)}` : t('Too early to say')]];
-  }
+  // The sound card: shared by the page and the PNG. "Sounds like": the card's own list, 3 max.
   function cardInner() {
-    const p = S.profile, tr = S.track;
-    return `<div class="t">${esc(tx(tr.title))}</div><div class="a">${esc(tx(tr.artist))}</div>${cardMap()}<div class="big">${esc(tx(p.mood))}.</div>
-      ${cardLines().map(([l, v]) => `<div class="kv"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}
-      <div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div>`;
+    const L = cardLayout();
+    return `${cardHead(L)}${cardMap()}<div class="big" style="font-size:${L.mood.px}px">${esc(L.mood.text)}</div>
+      ${L.rows.map(r => `<div class="kv"><span>${esc(r.l)}</span><b>${r.v.map(s => `<span>${esc(s)}</span>`).join('')}</b></div>`).join('')}
+      <div class="foot"><img src="${LOGO}" alt=""><span>MusicDude for Artists</span></div>`;
   }
   function teaser(pro) {
     // A real report says it: { locked: 'pro' } (not on Pro) or { locked: 'upload' } (Pro, but the hook needs the file).
@@ -517,7 +583,7 @@
     const LOST = { file_deleted: t('We delete uploaded files 30 days after the scan. Upload it again with “Update version” to make a teaser.'),
       unavailable: t('We couldn’t load your file just now. Reload the page in a minute.') };
     return sec('sec-teaser', t('Teaser video'), t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmssR(h.start), b: mmssR(h.end) }), t('Pro.'),
-      `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser"><div class="t">${esc(tx(S.track.title))}</div><div class="a">${esc(tx(S.track.artist))}</div>${cardMap()}
+      `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser">${cardHead(cardLayout())}${cardMap()}
          <div class="big" style="font-size:2rem">${mmssR(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
        <div class="side-note">${mine ? `<div><button class="btn" data-teaser-make>${t('Make the video')}</button></div><p class="slate" data-teaser-note>${t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(h.end - h.start) })}</p><p class="micro" data-teaser-status></p>`
          : LOST[lk] ? `<p class="slate">${LOST[lk]}</p>`
@@ -698,6 +764,7 @@
     }));
     el.querySelectorAll('[data-toast]').forEach(b => b.addEventListener('click', () => toast(b.dataset.toast)));
     el.querySelectorAll('[data-download-card]').forEach(b => b.addEventListener('click', downloadCard));
+    refitCards(el);
     el.querySelectorAll('[data-hp]').forEach(wirePlayer);
     el.querySelectorAll('[data-pv]').forEach(wirePreview);
     el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => {
@@ -705,58 +772,45 @@
     }));
   }
 
-  /* 1080×1920 PNG of the sound card: the on-screen layout (card units) × 1080/252. */
-  function wrapLines(g, text, width, max) {
-    const words = String(text).split(/\s+/), lines = [];
-    let line = '';
-    for (const w of words) {
-      const next = line ? line + ' ' + w : w;
-      if (g.measureText(next).width <= width || !line) line = next; else { lines.push(line); line = w; }
-    }
-    if (line) lines.push(line);
-    if (lines.length > max) { lines.length = max; lines[max - 1] += '…'; }
-    return lines.map(l => { let s = l; while (g.measureText(s).width > width && s.length > 1) s = s.slice(0, -2) + '…'; return s; });
-  }
+  /* 1080×1920 PNG of the sound card: the card on the page, redrawn × 1080/252. Every box comes from the page's own
+   * layout and every text line is its own element there (cardInner), drawn with its computed font, colour and line box. */
   async function downloadCard() {
-    await document.fonts.ready;
-    const k = 1080 / 252, W = 252, H = 448, PX = 18, CW = W - 2 * PX;
+    await cardFonts();
+    const card = document.getElementById('soundcard');
+    card.innerHTML = cardInner(); // measured with the loaded fonts
+    await card.querySelector('.foot img').decode().catch(() => { });
+    const R = card.getBoundingClientRect(), k = 1080 / R.width;
+    const box = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e), pt = parseFloat(cs.paddingTop), pl = parseFloat(cs.paddingLeft);
+      return { x: r.left - R.left + pl, y: r.top - R.top + pt, w: r.width - pl - parseFloat(cs.paddingRight), h: r.height - pt - parseFloat(cs.paddingBottom), cs }; };
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-    const g = c.getContext('2d'), p = S.profile, tr = S.track;
+    const g = c.getContext('2d');
     g.scale(k, k);
-    g.fillStyle = '#080B12'; g.fillRect(0, 0, W, H);
-    const D = '"Wix Madefor Display", sans-serif', B = 'Inter, sans-serif';
-    // title (2 lines max) and artist
-    g.fillStyle = '#F4F7FF'; g.font = `700 24px ${D}`;
-    const title = wrapLines(g, tx(tr.title), CW, 2);
-    title.forEach((l, i) => g.fillText(l, PX, 20 + 20 + i * 25.2));
-    let y = 20 + title.length * 25.2;
-    g.fillStyle = '#A6B4CB'; g.font = `400 14px ${B}`; g.fillText(wrapLines(g, tx(tr.artist), CW, 1)[0] || '', PX, y + 4 + 13);
-    y += 4 + 21;
-    // the sound map box
-    const top = y + 12, { pts, you } = cardPoints(MAP_W, MAP_H, 12);
+    g.fillStyle = getComputedStyle(card).backgroundColor; g.fillRect(0, 0, R.width, R.height);
+    // the sound map: its 216 × 150 drawing centred in the box the page gives it
+    const m = box(card.querySelector('.cmap')), s = Math.min(m.w / MAP_W, m.h / MAP_H), { pts, you } = cardPoints(MAP_W, MAP_H, 12);
+    g.save(); g.translate(m.x + (m.w - MAP_W * s) / 2, m.y + (m.h - MAP_H * s) / 2); g.scale(s, s);
     g.fillStyle = 'rgba(89,199,255,.38)';
-    pts.forEach(([a, b]) => { g.beginPath(); g.arc(PX + a, top + b, 1.6, 0, 7); g.fill(); });
-    const [cx, cy] = [PX + you[0], top + you[1]];
+    pts.forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 1.6, 0, 7); g.fill(); });
+    const [cx, cy] = you;
     const halo = g.createRadialGradient(cx, cy, 0, cx, cy, 18); halo.addColorStop(0, 'rgba(242,196,109,.45)'); halo.addColorStop(1, 'rgba(242,196,109,0)');
     g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 18, 0, 7); g.fill();
     g.strokeStyle = '#F2C46D'; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.stroke();
     g.fillStyle = '#F2C46D'; g.beginPath(); g.arc(cx, cy, 3.6, 0, 7); g.fill();
-    // bottom up: footer, the four rows, the mood
-    const footY = H - 20 - 10;
-    try { g.drawImage(document.querySelector('#soundcard .foot img'), PX, footY - 10, 20, 20); } catch { }
-    g.fillStyle = '#A6B4CB'; g.font = `500 11px ${B}`; g.fillText('MusicDude for Artists', PX + 28, footY + 4);
-    g.font = `600 12px ${B}`;
-    const rows = cardLines().map(([l, v]) => ({ l, v: wrapLines(g, v, CW - 120 - 8, 2) }));
-    let bottom = footY - 10 - 16;
-    const placed = [];
-    for (let i = rows.length - 1; i >= 0; i--) { const h = 7 + rows[i].v.length * 16.2; placed[i] = bottom - h; bottom -= h + 7; }
-    rows.forEach((r, i) => {
-      const ry = placed[i];
-      g.fillStyle = 'rgba(166,180,203,.16)'; g.fillRect(PX, ry, CW, 1);
-      g.fillStyle = '#A6B4CB'; g.font = `400 12px ${B}`; g.textAlign = 'left'; g.fillText(r.l, PX, ry + 7 + 12);
-      g.fillStyle = '#F4F7FF'; g.font = `600 12px ${B}`; g.textAlign = 'right'; r.v.forEach((line, j) => g.fillText(line, PX + CW, ry + 7 + 12 + j * 16.2)); g.textAlign = 'left';
+    g.restore();
+    // the rows' rules and the logo
+    card.querySelectorAll('.kv').forEach(e => { const r = e.getBoundingClientRect(); g.fillStyle = getComputedStyle(e).borderTopColor; g.fillRect(r.left - R.left, r.top - R.top, r.width, 1); });
+    const img = card.querySelector('.foot img'), ib = box(img);
+    try { g.save(); g.beginPath(); g.roundRect ? g.roundRect(ib.x, ib.y, ib.w, ib.h, 5) : g.rect(ib.x, ib.y, ib.w, ib.h); g.clip(); g.drawImage(img, ib.x, ib.y, ib.w, ib.h); g.restore(); } catch { g.restore(); }
+    // the text, line by line: baseline placed in the line box as CSS does (half-leading above the font's ascent)
+    card.querySelectorAll('.t span, .a, .big, .kv > span, .kv b span, .foot span').forEach(e => {
+      const b = box(e), cs = b.cs, line = e.textContent, right = cs.textAlign === 'right' || cs.textAlign === 'end';
+      g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+      g.fillStyle = cs.color; g.textAlign = right ? 'right' : 'left';
+      const mt = g.measureText(line), px = parseFloat(cs.fontSize);
+      const asc = mt.fontBoundingBoxAscent ?? px * .97, desc = mt.fontBoundingBoxDescent ?? px * .24;
+      g.fillText(line, right ? b.x + b.w : b.x, b.y + (b.h - asc - desc) / 2 + asc);
     });
-    g.fillStyle = '#F2C46D'; g.font = `700 44px ${D}`; g.fillText(wrapLines(g, tx(p.mood) + '.', CW, 1)[0], PX - 1, placed[0] - 7 - 8);
     const a = document.createElement('a'); a.download = 'my-sound-card.png';
     try { a.href = c.toDataURL('image/png'); a.click(); toast(t('Card downloaded')); }
     catch { toast(t('Open the page from a web server to download the card')); }
