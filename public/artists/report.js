@@ -12,21 +12,24 @@
   const fmtK = n => (n / 1000).toFixed(1) + 'k'; // 39804 -> "39.8k"
   const ph = t => `<span class="ph" title="Illustrative, not measured for this track">${t || 'example'}</span>`;
   const LOGO = '/artists/logo.png';
-  const totalLib = () => CC.reduce((a, c) => a + S.base.libraries[c], 0);
-  const analysed = () => real ? S.base.analysedTracks : stats.tracksAnalysed;
-  // A real report sends { locked: 'upload' | 'pro' | 'soon' } for a section it can't fill; the section is still drawn,
-  // greyed, with the sample's illustration underneath (as the approved dashboard does for link scans).
+  const totalLib = () => CC.reduce((a, c) => a + B().libraries[c], 0);
+  const analysed = () => real ? B().analysedTracks : stats.tracksAnalysed;
+  // A real report sends { locked: 'paid' | 'upload' | 'pro' | 'soon' } for a section it can't fill (paid = the Free plan:
+  // only the sound profile, a market summary and the sound card); the section is still drawn, greyed, with the sample's
+  // illustration underneath (as the approved dashboard does for link scans).
   const lockOf = k => S[k] && S[k].locked;
   const orSample = k => lockOf(k) ? SAMPLE[k] : S[k];
-  const LOCK_TEXT = { upload: 'Upload the file to unlock', pro: 'Comes with Pro', soon: 'Coming soon' };
+  const paid = (...ks) => ks.some(k => lockOf(k) === 'paid') ? 'paid' : false;
+  const B = () => (S.base && S.base.libraries ? S.base : SAMPLE.base); // catalogue-wide counts; a summary may leave them out
+  const LOCK_TEXT = { paid: 'Unlock with a Release report (€12) or Pro', upload: 'Upload the file to unlock', pro: 'Comes with Pro', soon: 'Coming soon' };
   const tempoWord = pct => pct < 35 ? 'laid-back' : pct > 65 ? 'driving' : 'mid-tempo';
   const x1 = v => typeof v === 'number' ? v.toFixed(1) + '×' : '–';
 
-  /* A report section: title column + content column. locked: true / 'upload' | 'pro' | 'soon'. */
+  /* A report section: title column + content column. locked: true / 'paid' | 'upload' | 'pro' | 'soon'. */
   function sec(id, title, lead, meta, body, locked) {
     const lock = locked === true ? LOCK_TEXT.upload : LOCK_TEXT[locked];
     return `<section class="rs${locked ? ' locked' : ''}" id="${id}"><div class="rs-side"><h3>${title}</h3>${lead ? `<p>${lead}</p>` : ''}
-      ${meta ? `<div class="rs-meta">${meta}</div>` : ''}${locked ? `<p class="lock">${lock}</p>` : ''}</div>
+      ${meta ? `<div class="rs-meta">${meta}</div>` : ''}${locked ? `<p class="lock">${lock}</p>` : ''}${locked === 'paid' ? '<div><a class="btn sm" href="#plan">See plans</a></div>' : ''}</div>
       <div class="rs-body"${locked ? ' aria-disabled="true"' : ''}>${body}</div></section>`;
   }
   const thin = (where, extra) => `<div class="thin"><strong>Not enough listeners yet in ${where}.</strong>
@@ -71,36 +74,41 @@
          <div class="bars">${p.tags.map(([t, n]) => bar(t, n / p.neighbours * 100, Math.round(n / p.neighbours * 100) + '%', 4)).join('')}</div></div>` : ''}`);
   }
   function market(opts = {}) {
-    const m = S.market;
-    const lanes = m.lanes.map(([g, , , i]) => {
+    // On Free the API sends a summary: crowding and fit, no closest list and no lanes.
+    const m = S.market, full = !!(m.closest && m.lanes);
+    const lanes = (m.lanes || []).map(([g, , , i]) => {
       const w = Math.min(Math.abs(i - 1) * 50, 50);
       return `<div class="lane"><span>${esc(g)}</span><span class="axis"><i class="${i >= 1 ? 'open' : 'crowd'}" style="width:${w}%"></i></span><span class="v">${i.toFixed(2)}×</span></div>`;
     }).join('');
     const expected = (m.expectedPct ?? 5).toFixed(1);
+    const crowd = `<div class="fig"><dt>Crowding</dt><dd>Busier than ${m.crowdPct}%</dd>
+         <small>Many tracks already sound like yours. Stand out with the story and the visuals.</small></div>`;
     return sec('sec-market', 'Market position', 'Where your track sits, how busy that spot is, and how it fits what people in France, Italy and Spain keep.',
       `${fmtK(analysed())} tracks; libraries of ${totalLib()} people in FR, IT and ES. Summary free, details in the full report.`,
       `${opts.summary ? '<p class="slate">Your track on the sound map is at the top of this page.</p>' : `<div>${soundMap({ annotate: true })}${mapLegend}</div>`}
-       <div class="fitrow">${m.fit.map(f => `<div><div class="x${f.index === null || f.index < .8 ? ' lo' : ''}">${x1(f.index)}</div><div class="c">${CNAME[f.cc]}</div>
+       <div class="fitrow">${(m.fit || []).map(f => `<div><div class="x${f.index === null || f.index < .8 ? ' lo' : ''}">${x1(f.index)}</div><div class="c">${CNAME[f.cc]}</div>
          <p>${f.index === null ? `Not enough listeners yet: ${f.of} people, we need ${MIN}.` : `${f.share}% of their tracks sound like yours, against ${expected}% expected. ${f.of} people.`}</p></div>`).join('')}</div>
-       ${opts.summary ? '' : `<div><h4 style="margin-bottom:12px">Closest by sound</h4><ul class="rows">${m.closest.slice(0, 6).map(([a, t, s]) =>
+       ${opts.summary ? '' : full ? `<div><h4 style="margin-bottom:12px">Closest by sound</h4><ul class="rows">${m.closest.slice(0, 6).map(([a, t, s]) =>
          `<li><span class="grow"><span class="t1">${esc(a)}</span> <span class="t2">${esc(t)}</span></span><span class="end">${Math.round(s * 100)}% alike</span></li>`).join('')}</ul></div>
-       <div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="fig"><dt>Crowding</dt><dd>Busier than ${m.crowdPct}%</dd>
-         <small>Many tracks already sound like yours. Stand out with the story and the visuals.</small></div>
-         <div class="fig"><dt>Open and crowded lanes nearby</dt><small style="margin:4px 0 12px">Right of the line: listeners keep more of it than exists.</small><div class="lanes">${lanes}</div></div></div>`}`);
+       <div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">${crowd}
+         <div class="fig"><dt>Open and crowded lanes nearby</dt><small style="margin:4px 0 12px">Right of the line: listeners keep more of it than exists.</small><div class="lanes">${lanes}</div></div></div>`
+       : `${typeof m.crowdPct === 'number' ? `<div class="figs" style="grid-template-columns:minmax(0,1fr)">${crowd}</div>` : ''}
+       <p class="slate" style="max-width:40rem">The tracks closest to yours and the open lanes nearby come with a Release report or Pro. <a href="#plan">See plans</a></p>`}`);
   }
+
   function countryPane(cc) {
-    const c = S.countries[cc];
+    const c = orSample('countries')[cc];
     if (c.segment < MIN || !c.artists.length) return thin(c.name);
     return `<div class="pane"><div class="bars">${c.artists.map(([a, n]) => bar(a, n / c.segment * 100, Math.round(n / c.segment * 100) + '%', 3)).join('')}</div>
       <p class="micro" style="margin-top:12px">Share of the ${c.segment} people in ${c.name} who keep your sound and play each artist. Artists with fewer than 3 are left out.</p></div>`;
   }
   function soundsLike() {
-    const ints = [...new Set(CC.flatMap(cc => S.countries[cc].artists.slice(0, 5).map(a => a[0])))];
+    const ints = [...new Set(CC.flatMap(cc => orSample('countries')[cc].artists.slice(0, 5).map(a => a[0])))];
     return sec('sec-artists', 'Sounds-like artists, by country', 'Artists with your sound that people in each country already play. Use them as ad interests and as your pitch list.',
-      `France ${S.countries.FR.segment}, Italy ${S.countries.IT.segment}, Spain ${S.countries.ES.segment} people.`,
+      `France ${orSample('countries').FR.segment}, Italy ${orSample('countries').IT.segment}, Spain ${orSample('countries').ES.segment} people.`,
       `${tabs('artists', CC.map(c => [c, CNAME[c]]), 'FR')}<div data-pane="artists">${countryPane('FR')}</div>
        <div class="figs" style="grid-template-columns:1fr 1fr"><div class="fig"><dt>Ad interests</dt><dd style="font:400 1rem/1.6 var(--body)">${ints.map(esc).join(', ')}</dd></div>
-         <div class="fig"><dt>Peers to pitch alongside</dt><dd style="font:400 1rem/1.6 var(--body)">${S.peers.map(esc).join(', ')}</dd><small>Closest by sound and nearer your size.</small></div></div>`);
+         <div class="fig"><dt>Peers to pitch alongside</dt><dd style="font:400 1rem/1.6 var(--body)">${orSample('peers').map(esc).join(', ')}</dd><small>Closest by sound and nearer your size.</small></div></div>`, paid('countries', 'peers'));
   }
   function idols() {
     const diff = r => {
@@ -110,11 +118,11 @@
       const mood = !r.mood ? '' : r.mood === S.profile.mood ? `, same ${esc(r.mood.toLowerCase())} mood` : `; theirs is ${esc(r.mood.toLowerCase())}`;
       return `Yours is ${tempo}, ${bright}${mood}.`;
     };
-    const refs = S.idols.refs;
+    const refs = orSample('idols').refs;
     return sec('sec-idols', 'Sound like your idols?', real ? 'The best-known tracks closest to yours. We say how close you are and what differs.' : 'Add up to 3 reference tracks. We say how close you are and what differs.', 'Closeness, tempo and brightness from the audio.',
       `${refs.length ? `<ul class="rows">${refs.map(r => `<li style="align-items:center"><span class="grow"><span class="t1">${esc(r.artist)}</span> <span class="t2">${esc(r.title)}</span>
         <div class="small slate">${diff(r)}</div></span><span style="font:700 1.75rem/1 var(--display)" class="num">${Math.round(r.sim * 100)}%</span></li>`).join('')}</ul>` : '<p class="slate">No well-known track is close enough to compare yet.</p>'}
-       <div><button class="textlink" data-toast="${real ? 'Picking your own reference tracks comes soon.' : 'Not in the sample. Available at launch.'}">Change reference tracks</button></div>`);
+       <div><button class="textlink" data-toast="${real ? 'Picking your own reference tracks comes soon.' : 'Not in the sample. Available at launch.'}">Change reference tracks</button></div>`, paid('idols'));
   }
 
   /* ── Actions ── */
@@ -163,27 +171,27 @@
        <div><button class="textlink" data-toast="Not in the sample. Available at launch.">Upload demos</button></div>`, lockOf('single'));
   }
   function playlistsPane(cc) {
-    if (!S.playlists[cc] || !S.playlists[cc].length) return `<div class="thin pane"><strong>No public playlist in ${CNAME[cc]} carries this sound yet.</strong> We look again every time you redo the report.</div>`;
-    return `<ul class="rows pane">${S.playlists[cc].map(p => `<li><span class="grow"><a class="t1" href="https://www.deezer.com/playlist/${p.id}" target="_blank" rel="noopener">${esc(p.title)}</a>
+    if (!orSample('playlists')[cc] || !orSample('playlists')[cc].length) return `<div class="thin pane"><strong>No public playlist in ${CNAME[cc]} carries this sound yet.</strong> We look again every time you redo the report.</div>`;
+    return `<ul class="rows pane">${orSample('playlists')[cc].map(p => `<li><span class="grow"><a class="t1" href="https://www.deezer.com/playlist/${p.id}" target="_blank" rel="noopener">${esc(p.title)}</a>
       <div class="t2">${esc(p.by)}. ${p.match} of its ${p.of} tracks share your sound.</div></span><span class="end">${fmt(p.fans)} fans</span></li>`).join('')}</ul>`;
   }
   function playlists() {
-    return sec('sec-playlists', 'Playlists to pitch', 'Public playlists that already carry your sound, biggest audience first.', `Deezer public playlists, ${fmt(S.playlists.checked ?? 282)} checked. Found through French, Italian and Spanish searches; Deezer doesn’t publish a playlist’s country.`,
-      `${tabs('pl', CC.map(c => [c, CNAME[c]]), 'FR')}<div data-pane="pl">${playlistsPane('FR')}</div>`);
+    return sec('sec-playlists', 'Playlists to pitch', 'Public playlists that already carry your sound, biggest audience first.', `Deezer public playlists, ${fmt(orSample('playlists').checked ?? 282)} checked. Found through French, Italian and Spanish searches; Deezer doesn’t publish a playlist’s country.`,
+      `${tabs('pl', CC.map(c => [c, CNAME[c]]), 'FR')}<div data-pane="pl">${playlistsPane('FR')}</div>`, paid('playlists'));
   }
   function pitch() {
     return sec('sec-pitch', 'Your pitch, written', 'Built from your analysis. Pick who it’s for, copy it, make it yours.', 'Written from the sections above.',
       `${tabs('pitch', [['curator', 'Playlist curator'], ['editorial', 'Spotify editorial'], ['press', 'Press and blogs']], 'curator')}
-       <div class="pitchtext" data-pane="pitch">${esc(S.pitch.curator)}</div>
-       <div><button class="btn sm line" data-copy>Copy pitch</button></div>`);
+       <div class="pitchtext" data-pane="pitch">${esc(orSample('pitch').curator)}</div>
+       <div><button class="btn sm line" data-copy>Copy pitch</button></div>`, paid('pitch'));
   }
   function plan() {
-    const P = S.plan;
-    return sec('sec-plan', 'Release plan', 'Four weeks, from first pitch to the week after release.', `Budget split follows your market fit; posting times follow when MusicDude listeners listen (${S.fan.peaksFrom ?? S.base.livePeople} people).`,
+    const P = orSample('plan');
+    return sec('sec-plan', 'Release plan', 'Four weeks, from first pitch to the week after release.', `Budget split follows your market fit; posting times follow when MusicDude listeners listen (${orSample('fan').peaksFrom ?? B().livePeople} people).`,
       `<div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="fig"><dt>Release</dt><dd>${esc(P.releaseDay.split(',')[0])}</dd><small>${esc((P.releaseDay.split(',')[1] || '').trim())}, when new-music lists refresh</small></div>
          <div class="fig"><dt>Ad budget</dt><div class="split" style="margin:14px 0 10px">${P.budget.map(([, v]) => `<i style="flex:${v}"></i>`).join('')}</div>
            <small>${P.budget.map(([c, v]) => `${CNAME[c]} ${v}%`).join(', ')}</small></div></div>
-       <ol class="timeline">${P.weeks.map(([w, items]) => `<li><b>${w}</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></li>`).join('')}</ol>`);
+       <ol class="timeline">${P.weeks.map(([w, items]) => `<li><b>${w}</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></li>`).join('')}</ol>`, paid('plan'));
   }
 
   /* Vertical frames */
@@ -248,16 +256,16 @@
 
   /* ── Grows with our listeners ── */
   function fan() {
-    const f = S.fan, lead = 'Not a made-up persona: what the people who keep your sound have in common.';
+    const f = orSample('fan'), lead = 'Not a made-up persona: what the people who keep your sound have in common.';
     if (!f.country) return sec('sec-fan', 'Meet your future fan', lead, 'France, Italy and Spain.',
-      `${thin('any of our three countries')}<p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`);
+      `${thin('any of our three countries')}<p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`, paid('fan'));
     const also = f.alsoPlays.map(esc);
     return sec('sec-fan', 'Meet your future fan', lead, `${f.segment} people in ${esc(f.country)}${f.peaks ? `; listening times from ${f.peaksFrom ?? 24} people` : ''}.`,
       `<p style="font:700 clamp(1.5rem,2.6vw,2rem)/1.3 var(--display);letter-spacing:-.02em;max-width:36rem">Lives in ${esc(f.country)}.${also.length ? ` Already keeps ${also.slice(0, 3).join(', ')} in the same library.` : ''}${f.hears.length ? ` Hears this sound as ${f.hears.map(esc).join(' and ')}.` : ''}</p>
        <dl class="figs"><div class="fig"><dt>Listens most</dt>${f.peaks ? `<dd style="font-size:1.25rem">Weekdays ${esc(f.peaks.weekday)}</dd><small>weekends around ${esc(f.peaks.weekend)}</small>` : `<dd style="font-size:1.25rem">–</dd><small>not enough plays yet</small>`}</div>
          ${also[3] ? `<div class="fig"><dt>Also plays</dt><dd style="font-size:1.25rem">${also[3]}</dd><small>and the three above</small></div>` : ''}
          <div class="fig"><dt>Keeps your sound</dt><dd class="num" style="font-size:1.25rem">${f.keeps}%</dd><small>of people in ${esc(f.country)} with libraries here</small></div></dl>
-       <p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`);
+       <p class="micro">We don’t collect age or gender, so we don’t guess them.</p>`, paid('fan'));
   }
   function heatGrid(vals) {
     const max = Math.max(...vals), days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -266,23 +274,23 @@
     return `<div class="heat" role="img" aria-label="Listening by weekday and hour">${h}</div>`;
   }
   function timesPane(k) {
-    if (k === 'ALL') return `<div class="pane">${heatGrid(S.listening.heatLive)}<p class="micro" style="margin-top:12px">All live listening on MusicDude, any music: ${S.base.livePeople} people, ${fmt(S.base.livePlays)} plays, in each person’s local time. Context until your sound has enough listeners of its own.</p></div>`;
-    const grid = S.listening.countries && S.listening.countries[k];
+    if (k === 'ALL') return `<div class="pane">${heatGrid(orSample('listening').heatLive)}<p class="micro" style="margin-top:12px">All live listening on MusicDude, any music: ${B().livePeople} people, ${fmt(B().livePlays)} plays, in each person’s local time. Context until your sound has enough listeners of its own.</p></div>`;
+    const grid = orSample('listening').countries && orSample('listening').countries[k];
     if (Array.isArray(grid) && grid.length === 168) return `<div class="pane">${heatGrid(grid)}<p class="micro" style="margin-top:12px">Plays of tracks that sound like yours by people in ${CNAME[k]}, in their local time.</p></div>`;
-    return thin(CNAME[k], `${S.listening.soundAlikePeople} people across all countries have played sound-alike tracks so far.`);
+    return thin(CNAME[k], `${orSample('listening').soundAlikePeople} people across all countries have played sound-alike tracks so far.`);
   }
   function listening() {
-    return sec('sec-times', 'When people listen to this kind of music', 'Real plays of tracks like yours, by hour and weekday.', `${S.listening.soundAlikePeople} people so far.`,
-      `${tabs('times', [...CC.map(c => [c, CNAME[c]]), ['ALL', 'All live listening']], 'FR')}<div data-pane="times">${timesPane('FR')}</div>`);
+    return sec('sec-times', 'When people listen to this kind of music', 'Real plays of tracks like yours, by hour and weekday.', `${orSample('listening').soundAlikePeople} people so far.`,
+      `${tabs('times', [...CC.map(c => [c, CNAME[c]]), ['ALL', 'All live listening']], 'FR')}<div data-pane="times">${timesPane('FR')}</div>`, paid('listening'));
   }
   function moods() {
-    const M = S.moods, top = [...M.split].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m]) => esc(m.toLowerCase()));
+    const M = orSample('moods'), top = [...M.split].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m]) => esc(m.toLowerCase()));
     const lead = 'Mood votes from real listeners on tracks that sound like yours.';
     if (!M.split.length) return sec('sec-moods', 'How people hear it', lead, `${M.votes} votes from ${M.people} people so far.`,
-      `<div class="thin"><strong>Not enough mood votes on your sound yet.</strong> This grows as MusicDude grows. We show the split once at least ${MIN} people have voted.</div>`);
+      `<div class="thin"><strong>Not enough mood votes on your sound yet.</strong> This grows as MusicDude grows. We show the split once at least ${MIN} people have voted.</div>`, paid('moods'));
     return sec('sec-moods', 'How people hear it', lead, `${M.votes} votes from ${M.people} people on ${M.tracks} tracks. Not enough per country yet.`,
       `<div class="bars">${M.split.map(([m, n]) => bar(m, n / M.votes * 100, Math.round(n / M.votes * 100) + '%', 2.5)).join('')}</div>
-       <p style="max-width:36rem">Our audio model hears your track as <span class="you">${esc(S.profile.mood.toLowerCase())}</span>. People hear this sound as ${top.join(' and ')} first. Lean on that in captions.</p>`);
+       <p style="max-width:36rem">Our audio model hears your track as <span class="you">${esc(S.profile.mood.toLowerCase())}</span>. People hear this sound as ${top.join(' and ')} first. Lean on that in captions.</p>`, paid('moods'));
   }
 
   /* ── Trivia + coming soon ── */
@@ -331,7 +339,7 @@
     if (b && ink) { ink.style.left = b.offsetLeft + 'px'; ink.style.width = b.offsetWidth + 'px'; }
   }
   function wire(el) {
-    const panes = { artists: countryPane, pl: playlistsPane, times: timesPane, pitch: k => esc(S.pitch[k]) };
+    const panes = { artists: countryPane, pl: playlistsPane, times: timesPane, pitch: k => esc(orSample('pitch')[k]) };
     el.querySelectorAll('[data-tabs]').forEach(tb => {
       placeInk(tb);
       tb.addEventListener('click', e => {
