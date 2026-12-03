@@ -81,6 +81,7 @@ const t = translator(lang), b = prefix(lang);
     import { createClient } from '../../lib/artistsClient';
     import { GOOGLE_WEB_CLIENT_ID } from '../../lib/artistsConfig';
     import { T, lang, u } from '../../lib/artistsI18n';
+    import { currentLead, forgetLead } from '../../lib/artistsLead';
 
     const api = createClient();
     const $ = (id: string) => document.getElementById(id)!;
@@ -89,7 +90,17 @@ const t = translator(lang), b = prefix(lang);
     const buyPlan = q.get('plan') === 'pro' || q.get('plan') === 'release' ? q.get('plan') : null;
     const rawNext = q.get('next') || '';
     const next = buyPlan ? u(`/app?buy=${buyPlan}`) : /^\/((it|fr|es)\/)?app/.test(rawNext) ? rawNext : u('/app');
-    if (api.signedIn()) location.replace(next);
+    // An outreach link's token (this URL, or kept since the landing page): after sign-up or log-in the API attributes
+    // the account and starts the scan of the email's track, which then opens instead of the empty dashboard.
+    const lead = currentLead(location.search);
+    async function leadScan(): Promise<string | null> {
+      if (!lead) return null;
+      const r = await api.request<{ scanId: string | null }>('/artists/me/lead', { method: 'POST', body: { token: lead } }).catch(() => null);
+      if (r) forgetLead();
+      return r?.scanId ?? null;
+    }
+    const after = (scanId: string | null) => (scanId && !buyPlan ? u(`/app?scan=${encodeURIComponent(scanId)}`) : next);
+    if (api.signedIn()) void leadScan().then((id) => location.replace(after(id)));
 
     const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     const signin = $('signin') as HTMLFormElement;
@@ -125,13 +136,10 @@ const t = translator(lang), b = prefix(lang);
 
     // A new account from the site also stores the 18+ confirmation (the app's own flag is 16+). If that call fails,
     // /app asks for the box again before the first scan, so going on is safe.
-    // An outreach email's link (?lead=<token>) is passed on at sign-up, so the API can attribute the account.
-    const lead = /^[A-Za-z0-9_-]{16,64}$/.test(q.get('lead') ?? '') ? q.get('lead') : null;
     async function signedIn(token: string, adult = false) {
       api.setToken(token);
       if (adult) await api.request('/artists/me/adult', { method: 'POST', body: {} }).catch(() => {});
-      if (adult && lead) await api.request('/artists/me/lead', { method: 'POST', body: { token: lead } }).catch(() => {});
-      location.href = next;
+      location.href = after(await leadScan());
     }
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
     const ADULT = () => T('MusicDude for Artists is for artists aged 18 and over. Tick the box to go on.');

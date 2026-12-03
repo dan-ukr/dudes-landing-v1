@@ -55,6 +55,11 @@ const t = translator(lang);
     window.mdT = (s, v) => { const r = dict[s] ?? s; return v ? r.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : r; };
   </script>
   <slot name="head" />
+  <script>
+    // An outreach link's ?lead= is kept from any artists page until sign-up (lib/artistsLead.ts).
+    import { rememberLead } from '../lib/artistsLead';
+    rememberLead(location.search);
+  </script>
 </head>
 <body>
   <slot />

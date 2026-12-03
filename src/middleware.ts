@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { splitLang, preferredLang } from './lib/artistsRoute';
+import { API_BASE } from './lib/artistsClient';
 
 // artists.somedudes.xyz is served by this same Worker. Static files (public/) never reach this code,
 // so somedudes.xyz is unaffected apart from /artists* pages, which only exist on the artists host.
@@ -36,6 +37,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
     (context.locals as App.Locals).lang = lang;
     return next(PAGES[path]);
+  }
+
+  // The outreach emails' opt-out (GET from the link, POST from Gmail's one-click unsubscribe): answered by the API,
+  // which shows its page in the email's language.
+  if (path === '/optout') {
+    const method = context.request.method === 'POST' ? 'POST' : 'GET';
+    const res = await fetch(`${API_BASE}/public/outreach/optout?t=${encodeURIComponent(url.searchParams.get('t') ?? '')}`, { method });
+    return new Response(res.body, { status: res.status, headers: { 'content-type': res.headers.get('content-type') ?? 'text/html; charset=utf-8' } });
   }
 
   const legal = LEGAL[path];
