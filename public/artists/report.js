@@ -195,18 +195,20 @@
        <p style="max-width:38rem">${t('Spotify will turn you down by about <b class="num">{db} dB</b>, and your sound-alikes by more, so you won’t sound quieter next to them. No need to push the master harder.', { db: Math.round(sp[1] - m.lufs) * -1 })}</p>
        <ul class="rows">${m.targets.map(([n, tg]) => `<li><span class="grow">${n}</span><span class="end">${t('plays at {target} LUFS, turns you down {db} dB', { target: tg, db: nf(m.lufs - tg, 1) })}</span></li>`).join('')}</ul>`, lockOf('mix') || linkScan());
   }
+  // The sample's loudness over time (its waveform and the generated demo sound follow it).
+  const sampleEnv = sec => sec < 10 ? .3 : sec < 38 ? .5 : sec < 55 ? .8 : sec < 72 ? .55 : sec < 91 ? .95 : sec < 110 ? .45 : sec < 128 ? .55 : sec < 146 ? .9 : .6 - (sec - 146) / 26 * .4;
+  const sampleD = () => lockOf('hook') ? SAMPLE.durationSec : S.durationSec;
   function waveSvg() {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const h = orSample('hook'), D = lockOf('hook') ? SAMPLE.durationSec : S.durationSec, W = 860, H = 140, bw = W / D;
-    const env = sec => sec < 10 ? .3 : sec < 38 ? .5 : sec < 55 ? .8 : sec < 72 ? .55 : sec < 91 ? .95 : sec < 110 ? .45 : sec < 128 ? .55 : sec < 146 ? .9 : .6 - (sec - 146) / 26 * .4;
+    const h = orSample('hook'), D = sampleD(), W = 860, H = 140, bw = W / D;
     let s = '';
     for (let sec = 0; sec < D; sec++) {
-      const a = Math.max(.06, env(sec) * (.7 + rnd() * .3)), bh = a * (H - 30);
+      const a = Math.max(.06, sampleEnv(sec) * (.7 + rnd() * .3)), bh = a * (H - 30);
       const inHook = sec >= h.start && sec < h.end;
-      s += `<rect x="${(sec * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${(bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
+      s += `<rect data-at="${sec + .5}" x="${(sec * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${(bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
     }
     h.alt.forEach(([a, b]) => s += `<line x1="${a * bw}" x2="${b * bw}" y1="${H - 22}" y2="${H - 22}" stroke="#7F91AE" stroke-width="2"/>`);
-    s += `<line x1="${h.start * bw}" x2="${h.end * bw}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
+    s += `<line class="hp-line" x1="${h.start * bw}" x2="${h.end * bw}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
     for (let sec = 0; sec <= D; sec += 30) s += `<text x="${sec * bw}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(sec)}</text>`;
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Waveform with the hook from {a} to {b} highlighted', { a: mmss(h.start), b: mmss(h.end) })}">${s}</svg>`;
   }
@@ -217,27 +219,223 @@
     let s = '';
     wf.forEach((v, i) => {
       const sec = (i + .5) / n * D, bh = Math.max(.04, v) * (H - 30), inHook = sec >= h.start && sec < h.end;
-      s += `<rect x="${(i * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${Math.max(1, bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
+      s += `<rect data-at="${sec.toFixed(2)}" x="${(i * bw).toFixed(1)}" y="${((H - 30 - bh) / 2).toFixed(1)}" width="${Math.max(1, bw * .62).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${inHook ? '#F2C46D' : '#3A4A63'}"/>`;
     });
     if ((h.curve || []).length) s += `<polyline fill="none" stroke="#59C7FF" stroke-opacity=".7" stroke-width="1.5" points="${h.curve.map((v, i) => `${(i * W / (h.curve.length - 1 || 1)).toFixed(1)},${((1 - v) * (H - 34) + 2).toFixed(1)}`).join(' ')}"/>`;
-    s += `<line x1="${h.start / D * W}" x2="${h.end / D * W}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
+    s += `<line class="hp-line" x1="${h.start / D * W}" x2="${h.end / D * W}" y1="${H - 22}" y2="${H - 22}" stroke="#F2C46D" stroke-width="2"/>`;
     const step = D > 300 ? 60 : 30;
     for (let sec = 0; sec <= D; sec += step) s += `<text x="${sec / D * W}" y="${H - 4}" fill="#7F91AE" font-size="12" font-family="Inter">${mmss(sec)}</text>`;
     return `<svg class="wave" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Waveform with the hook from {a} to {b} highlighted; the blue line is the hook score', { a: mmssR(h.start), b: mmssR(h.end) })}">${s}</svg>`;
   }
+  /* ── Hook player: the waveform plays (the owner's own upload, or a generated demo sound on the sample), with the
+   * hook window's edges draggable (15–30 s, snapping to the suggested hook). The chosen window is kept per suggested
+   * hook (hookWin.key) and the teaser (Pro) uses it: Report.hookWindow(). */
+  let hookWin = null, hookKey = null, demoSrc = null, audios = []; // audios: stopped when the report is drawn again
+  const winKey = (D, h) => `${D}:${h.start}:${h.end}`;
+  const chosen = () => hookWin && hookWin.key === hookKey ? hookWin : null;
+  const ICONS = `<svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" fill="currentColor"/></svg>`;
+  const AUDIO_LOST = { file_deleted: t('We delete uploaded files 30 days after the scan. Upload it again with “Update version” to play it here.'),
+    unavailable: t('We couldn’t load your file just now. Reload the page in a minute.') };
+  function playerHtml(o) {
+    const pc = v => (v / o.D * 100).toFixed(3) + '%', off = !o.src && !o.demo;
+    return `<div class="hp" data-hp data-d="${o.D}" data-s="${o.start}" data-e="${o.end}"${o.src ? ` data-src="${esc(o.src)}"` : ''}${o.demo ? ' data-demo' : ''}>
+      <div class="hp-wave" role="slider" tabindex="0" aria-label="${t('Position in the track')}" aria-valuemin="0" aria-valuemax="${Math.round(o.D)}" aria-valuenow="0" aria-valuetext="${t('{a} of {b}', { a: '0:00', b: mmssR(o.D) })}">
+        ${o.svg}<div class="hp-win" style="left:${pc(o.start)};width:${pc(o.end - o.start)}">
+          <span class="hp-h" data-h="s" role="slider" tabindex="0" aria-label="${t('Hook start')}" aria-valuemin="0" aria-valuemax="${Math.round(o.D)}"></span>
+          <span class="hp-h" data-h="e" role="slider" tabindex="0" aria-label="${t('Hook end')}" aria-valuemin="0" aria-valuemax="${Math.round(o.D)}"></span></div>
+        <i class="hp-head" aria-hidden="true"></i></div>
+      <div class="hp-bar"><button class="btn hp-play" type="button" data-hp-play aria-label="${t('Play')}"${off ? ' disabled' : ''}>${ICONS}</button>
+        <button class="btn sm line" type="button" data-hp-hook${off ? ' disabled' : ''}>${t('Play hook')}</button>
+        <label class="check"><input type="checkbox" data-hp-loop> ${t('Loop')}</label>
+        <span class="hp-time num"><span data-hp-cur>0:00</span> / ${mmssR(o.D)}</span>
+        <button class="textlink" type="button" data-hp-reset aria-hidden="true" tabindex="-1">${t('Reset to suggested')}</button></div>
+      <p class="micro" data-hp-msg>${o.note ? o.note + ' ' : ''}${t('Drag the edges of the hook to choose your own 15–30 seconds.')}</p></div>`;
+  }
+  // The sample's demo sound, made here (no real artist audio on public pages): a chord loop and a kick, as loud over
+  // time as the sample's waveform. 16 kHz mono WAV, built on the first play.
+  function demoUrl(D) {
+    if (demoSrc) return demoSrc;
+    const R = 16000, n = Math.floor(D * R), v = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, R, true); v.setUint32(28, R * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    const beat = .6, bar = beat * 4, chords = [[220, 277.18, 329.63], [185, 233.08, 277.18], [146.83, 185, 220], [164.81, 207.65, 246.94]];
+    for (let i = 0; i < n; i++) {
+      const s = i / R, b = s % beat, inBar = s % bar, ch = chords[Math.floor(s / bar) % 4];
+      let x = 0;
+      for (const f of ch) x += Math.sin(6.2832 * f * s) + .3 * Math.sin(12.5664 * f * s);
+      x = x * .07 * Math.min(1, inBar * 20, (bar - inBar) * 20) + Math.sin(6.2832 * (45 * b + 3 * (1 - Math.exp(-b * 25)))) * Math.exp(-b * 10) * .5;
+      v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x * sampleEnv(s))) * 26000, true);
+    }
+    return (demoSrc = URL.createObjectURL(new Blob([v], { type: 'audio/wav' })));
+  }
+  // A signed link expired (or Storage hiccuped): the dashboard fetches the scan again and answers with a fresh URL.
+  function freshUrl(kind, cb) {
+    let answered = false;
+    document.dispatchEvent(new CustomEvent('md-audio-expired', { detail: { kind, done: url => { answered = true; cb(url || null); } } }));
+    if (!answered && !real) cb(null);
+  }
+  function wirePlayer(box) {
+    const D = +box.dataset.d, sug = [+box.dataset.s, +box.dataset.e], key = winKey(D, { start: sug[0], end: sug[1] }), demo = box.hasAttribute('data-demo');
+    const wave = box.querySelector('.hp-wave'), winEl = box.querySelector('.hp-win'), head = box.querySelector('.hp-head');
+    const q = s => box.querySelector(s), playBtn = q('[data-hp-play]'), cur = q('[data-hp-cur]'), loopCb = q('[data-hp-loop]'), reset = q('[data-hp-reset]'), msg = q('[data-hp-msg]');
+    const handles = [...box.querySelectorAll('.hp-h')], bars = [...wave.querySelectorAll('rect[data-at]')].map(r => [r, +r.dataset.at]);
+    const line = wave.querySelector('.hp-line'), VW = (wave.querySelector('svg').viewBox.baseVal || {}).width || 860;
+    const sec_ = box.closest('.rs'), stamp = sec_ && sec_.querySelector('.stamp'), use = sec_ && sec_.querySelector('[data-hp-use]');
+    const c0 = chosen();
+    let win = c0 && c0.key === key ? [c0.start, c0.end] : [...sug], audio = null, pos = 0, lastCT = 0, lastT = 0, raf = 0, hookMode = false, want = false, refreshedAt = 0, ww = wave.clientWidth, shownSec = -1;
+    let pending = null; // a seek made before the audio knows its length: applied on loadedmetadata
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    function paintWin() {
+      const [s, e] = win;
+      winEl.style.left = (s / D * 100).toFixed(3) + '%'; winEl.style.width = ((e - s) / D * 100).toFixed(3) + '%';
+      handles.forEach(hd => { const v = hd.dataset.h === 's' ? s : e; hd.setAttribute('aria-valuenow', Math.round(v)); hd.setAttribute('aria-valuetext', mmssR(v)); });
+      bars.forEach(([r, at]) => { const f = at >= s && at < e ? '#F2C46D' : '#3A4A63'; if (r.getAttribute('fill') !== f) r.setAttribute('fill', f); });
+      if (line) { line.setAttribute('x1', (s / D * VW).toFixed(1)); line.setAttribute('x2', (e / D * VW).toFixed(1)); }
+      const ab = { a: mmssR(s), b: mmssR(e) };
+      if (stamp) stamp.textContent = `${ab.a}–${ab.b}`;
+      if (use) use.textContent = t('Use {a}–{b} for TikTok and Reels.', ab);
+      const same = Math.abs(s - sug[0]) < .05 && Math.abs(e - sug[1]) < .05;
+      reset.setAttribute('aria-hidden', same); reset.tabIndex = same ? -1 : 0;
+      hookWin = same ? null : { key, start: s, end: e };
+      teaserWindow(s, e);
+    }
+    // An edge, dragged (snap: within a second of the suggested edge it sticks there) or moved with the arrow keys.
+    function edge(which, x, snap) {
+      const minL = Math.min(15, D), maxL = 30, i = which === 's' ? 0 : 1;
+      x = Math.round((snap && Math.abs(x - sug[i]) < 1 ? sug[i] : x) * 10) / 10;
+      win = i === 0 ? [clamp(x, Math.max(0, win[1] - maxL), win[1] - minL), win[1]] : [win[0], clamp(x, win[0] + minL, Math.min(D, win[0] + maxL))];
+      paintWin();
+    }
+    function draw() {
+      if (audio && !audio.paused && pending === null) {
+        const now = performance.now();
+        if (audio.currentTime !== lastCT) { lastCT = audio.currentTime; lastT = now; }
+        pos = Math.min(D, lastCT + (now - lastT) / 1000);
+        if (hookMode && pos >= win[1]) { if (loopCb.checked) seek(win[0]); else { hookMode = want = false; audio.pause(); seek(win[1]); } }
+      }
+      head.style.transform = `translateX(${(pos / D * ww).toFixed(1)}px)`;
+      const whole = Math.floor(pos);
+      if (whole !== shownSec) {
+        shownSec = whole; cur.textContent = mmss(whole);
+        wave.setAttribute('aria-valuenow', whole); wave.setAttribute('aria-valuetext', t('{a} of {b}', { a: mmss(whole), b: mmssR(D) }));
+      }
+    }
+    const tick = () => { draw(); raf = audio && !audio.paused ? requestAnimationFrame(tick) : 0; };
+    function seek(x) {
+      pos = clamp(x, 0, D); box.classList.add('started');
+      if (hookMode && (pos < win[0] - .05 || pos > win[1])) hookMode = false;
+      if (audio && audio.readyState > 0) { try { audio.currentTime = pos; } catch { } } else pending = pos;
+      lastCT = pos; lastT = performance.now();
+      draw();
+    }
+    function ensure() {
+      if (audio) return audio;
+      const src = demo ? demoUrl(D) : box.dataset.src;
+      if (!src) return null;
+      audio = new Audio(); audio.preload = 'auto'; audios.push(audio);
+      audio.addEventListener('loadedmetadata', () => { if (pending !== null) { try { audio.currentTime = pending; } catch { } lastCT = pending; lastT = performance.now(); pending = null; } });
+      audio.addEventListener('play', () => { box.classList.add('on', 'started'); playBtn.setAttribute('aria-label', t('Pause')); lastCT = audio.currentTime; lastT = performance.now(); if (!raf) raf = requestAnimationFrame(tick); });
+      audio.addEventListener('pause', () => { box.classList.remove('on'); playBtn.setAttribute('aria-label', t('Play')); draw(); });
+      audio.addEventListener('ended', () => { want = hookMode = false; pos = D; draw(); });
+      audio.addEventListener('error', () => {
+        if (demo || Date.now() - refreshedAt < 60e3) { msg.textContent = AUDIO_LOST.unavailable; return; }
+        refreshedAt = Date.now();
+        freshUrl('hook', url => {
+          if (!url) { msg.textContent = AUDIO_LOST.unavailable; return; }
+          box.dataset.src = url; pending = pos; audio.src = url;
+          if (want) audio.play().catch(() => { });
+        });
+      });
+      if (pos > 0) pending = pos;
+      audio.src = src;
+      return audio;
+    }
+    function play() { const a = ensure(); if (!a) return; want = true; a.play().catch(() => { }); }
+    function toggle() {
+      const a = ensure(); if (!a) return;
+      if (a.paused) { if (pos >= D - .1) seek(0); play(); } else { want = false; a.pause(); }
+    }
+    function playHook() { if (!ensure()) return; seek(win[0]); hookMode = true; play(); }
+    const secAt = x => { const r = wave.getBoundingClientRect(); return clamp((x - r.left) / r.width * D, 0, D); };
+
+    wave.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      const hd = e.target.closest('.hp-h'), which = hd ? hd.dataset.h : null;
+      try { wave.setPointerCapture(e.pointerId); } catch { }
+      if (hd) { hd.classList.add('drag'); e.preventDefault(); hd.focus(); }
+      const move = ev => which ? edge(which, secAt(ev.clientX), true) : seek(secAt(ev.clientX));
+      if (!which) move(e);
+      const up = () => { if (hd) hd.classList.remove('drag'); wave.removeEventListener('pointermove', move); wave.removeEventListener('pointerup', up); wave.removeEventListener('pointercancel', up); };
+      wave.addEventListener('pointermove', move); wave.addEventListener('pointerup', up); wave.addEventListener('pointercancel', up);
+    });
+    box.addEventListener('keydown', e => {
+      const hd = e.target.closest('.hp-h'), dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (hd && dir) { e.preventDefault(); edge(hd.dataset.h, win[hd.dataset.h === 's' ? 0 : 1] + dir, false); return; }
+      if (dir && e.target.tagName !== 'INPUT') { e.preventDefault(); seek(pos + dir * 5); return; }
+      if (e.key === ' ' && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) { e.preventDefault(); if (!playBtn.disabled) toggle(); }
+    });
+    playBtn.addEventListener('click', toggle);
+    q('[data-hp-hook]').addEventListener('click', playHook);
+    reset.addEventListener('click', () => { win = [...sug]; paintWin(); wave.focus(); });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { ww = wave.clientWidth; draw(); }).observe(wave);
+    paintWin(); draw();
+  }
+  // The teaser section follows the chosen window: its lead, its frame's start time, its length.
+  function teaserWindow(s, e) {
+    const ts = document.getElementById('sec-teaser');
+    if (!ts || (real && !ts.querySelector('[data-teaser-make]'))) return; // only the teaser this window makes
+    const lead = ts.querySelector('.rs-side > p'), big = ts.querySelector('#teaser .big'), note = ts.querySelector('[data-teaser-note]');
+    if (lead) lead.textContent = t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmssR(s), b: mmssR(e) });
+    if (big) big.textContent = mmssR(s);
+    if (note) note.textContent = t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(e - s) });
+  }
+  // A link scan's locked hook: its 30-s preview, labelled as the preview (it isn't the hook).
+  function previewHtml(pv) {
+    return `<div class="hp-pv" data-pv data-src="${esc(pv.url)}"><button class="btn sm line" type="button" data-pv-play aria-pressed="false">${ICONS}${t('Play the 30-s preview')}</button>
+      <span class="micro num" data-pv-time>0:00 / 0:30</span>
+      <div class="micro">${pv.source === 'itunes' ? t('The 30-second preview from Apple Music, not your hook.') : t('The 30-second preview from Deezer, not your hook.')}</div></div>`;
+  }
+  function wirePreview(box) {
+    const btn = box.querySelector('[data-pv-play]'), time = box.querySelector('[data-pv-time]');
+    let audio = null, want = false, refreshedAt = 0;
+    const show = () => { time.textContent = `${mmss(Math.floor(audio.currentTime || 0))} / ${mmss(isFinite(audio.duration) && Math.round(audio.duration) || 30)}`; };
+    btn.addEventListener('click', () => {
+      if (!audio) {
+        audio = new Audio(box.dataset.src); audio.preload = 'auto'; audios.push(audio);
+        audio.addEventListener('play', () => { box.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); });
+        audio.addEventListener('pause', () => { box.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); });
+        audio.addEventListener('timeupdate', show); audio.addEventListener('loadedmetadata', show);
+        audio.addEventListener('error', () => {
+          if (Date.now() - refreshedAt < 60e3) { time.textContent = t('We couldn’t load the preview just now.'); return; }
+          refreshedAt = Date.now();
+          freshUrl('preview', url => { if (!url) { time.textContent = t('We couldn’t load the preview just now.'); return; } box.dataset.src = url; audio.src = url; if (want) audio.play().catch(() => { }); });
+        });
+      }
+      if (audio.paused) { want = true; audio.play().catch(() => { }); } else { want = false; audio.pause(); }
+    });
+  }
   function hook() {
+    hookKey = null;
     if (real && S.hook && S.hook.real && S.hook.waveform) {
-      const h = S.hook;
+      const h = S.hook, D = h.durationSec || S.durationSec;
+      hookKey = winKey(D, h);
+      const w = chosen() || h;
       return sec('sec-hook', t('Hook finder'), t('The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.'), t('From your uploaded file, the whole song.'),
-        `<div><div class="stamp">${mmssR(h.start)}–${mmssR(h.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${t('The part that scores highest: loud, full, and the one that comes back most in the song.')}</p></div>
-         ${hookSvg(h)}
-         <p class="small slate">${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(h.start), b: mmssR(h.end) })} ${t('<span style="color:#59C7FF">Blue line</span>: the hook score across the song.')}</p>`);
+        `<div><div class="stamp">${mmssR(w.start)}–${mmssR(w.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${t('The part that scores highest: loud, full, and the one that comes back most in the song.')}</p></div>
+         ${playerHtml({ D, start: h.start, end: h.end, svg: hookSvg(h), src: h.audioUrl, note: AUDIO_LOST[h.audioLost] })}
+         <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('<span style="color:#59C7FF">Blue line</span>: the hook score across the song.')}</p>`);
     }
     const h = orSample('hook');
+    // The sample plays a generated demo sound; a real link scan stays locked (it has only the preview: offered beside).
+    const locked = real ? lockOf('hook') || linkScan() : lockOf('hook');
+    const pv = real && lockOf('hook') === 'upload' && S.hook.preview && S.hook.preview.url ? S.hook.preview : null;
+    if (!locked) hookKey = winKey(sampleD(), h);
+    const w = chosen() || h;
     return sec('sec-hook', t('Hook finder'), t('The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.'), `${t('A link gives us the 30-second preview; an upload gives the full track.')} ${ph(t('timestamps'))}`,
-      `<div><div class="stamp">${mmss(h.start)}–${mmss(h.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${tx(h.why)}</p></div>
-       ${waveSvg()}
-       <p class="small slate">${t('Use {a}–{b} for TikTok and Reels.', { a: mmss(h.start), b: mmss(h.end) })} ${t('Second choices: {list}.', { list: h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' ' + t('and') + ' ') })}</p>`, lockOf('hook') || linkScan());
+      `<div><div class="stamp">${mmssR(w.start)}–${mmssR(w.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${tx(h.why)}</p></div>
+       ${locked ? waveSvg() : playerHtml({ D: sampleD(), start: h.start, end: h.end, svg: waveSvg(), demo: true, note: t('Demo sound, made up for the sample: not a real track.') })}
+       <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('Second choices: {list}.', { list: h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' ' + t('and') + ' ') })}</p>`, locked, pv ? previewHtml(pv) : '');
   }
   function single() {
     if (real && S.single && S.single.real) return sec('sec-single', t('Which song should be my single?'), t('Pick 2–5 of your scans, links or uploads. We compare them market by market. It uses no tracks.'), t('Pro.'),
@@ -315,13 +513,13 @@
     const lk = real ? lockOf('teaser') : null;
     if (real) pro = lk !== 'pro';
     const mine = real && !lk && S.teaser && S.teaser.audioUrl;
-    const h = mine ? S.teaser : lk || lockOf('hook') ? SAMPLE.hook : S.hook;
+    const h0 = mine ? S.teaser : lk || lockOf('hook') ? SAMPLE.hook : S.hook, h = (mine || !real) && chosen() || h0;
     const LOST = { file_deleted: t('We delete uploaded files 30 days after the scan. Upload it again with “Update version” to make a teaser.'),
       unavailable: t('We couldn’t load your file just now. Reload the page in a minute.') };
-    return sec('sec-teaser', t('Teaser video'), t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmss(h.start), b: mmss(h.end) }), t('Pro.'),
+    return sec('sec-teaser', t('Teaser video'), t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmssR(h.start), b: mmssR(h.end) }), t('Pro.'),
       `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser"><div class="t">${esc(tx(S.track.title))}</div><div class="a">${esc(tx(S.track.artist))}</div>${cardMap()}
          <div class="big" style="font-size:2rem">${mmssR(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
-       <div class="side-note">${mine ? `<div><button class="btn" data-teaser-make>${t('Make the video')}</button></div><p class="slate">${t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(h.end - h.start) })}</p><p class="micro" data-teaser-status></p>`
+       <div class="side-note">${mine ? `<div><button class="btn" data-teaser-make>${t('Make the video')}</button></div><p class="slate" data-teaser-note>${t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(h.end - h.start) })}</p><p class="micro" data-teaser-status></p>`
          : LOST[lk] ? `<p class="slate">${LOST[lk]}</p>`
          : lk === 'upload' ? `<p class="slate">${t('Your teaser is cut from the hook, so it needs the uploaded file.')}</p>`
          : pro ? `<button class="btn" data-play>${t('Play preview')}</button>` : `<p><b>${t('Teaser videos come with Pro.')}</b></p><p class="slate">${t('You get one for every track you scan, cut to your hook, with your title and sound.')}</p><div><a class="btn" href="#plan">${t('See Pro')}</a></div>`}</div></div>`,
@@ -453,6 +651,7 @@
 
   function render(el, opts = {}) {
     const R = opts.report;
+    audios.forEach(a => a.pause()); audios = [];
     real = !!R;
     S = R || SAMPLE; MAP = (R && R.soundMap) || SOUND_MAP; MIN = (R && R.minPeople) || MIN_PEOPLE;
     if (opts.preview) {
@@ -499,6 +698,8 @@
     }));
     el.querySelectorAll('[data-toast]').forEach(b => b.addEventListener('click', () => toast(b.dataset.toast)));
     el.querySelectorAll('[data-download-card]').forEach(b => b.addEventListener('click', downloadCard));
+    el.querySelectorAll('[data-hp]').forEach(wirePlayer);
+    el.querySelectorAll('[data-pv]').forEach(wirePreview);
     el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => {
       const f = document.getElementById('teaser'); f.classList.remove('playing'); void f.offsetWidth; f.classList.add('playing');
     }));
@@ -589,5 +790,7 @@
     let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = msg; el.classList.add('on'); clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('on'), 2400);
   }
-  window.Report = { render, toast, wirePricing, countUp, soundMap, mapLegend, fmtK };
+  // The hook window the artist chose on the current report, when it differs from the suggested one (else null).
+  const hookWindow = () => { const c = chosen(); return c ? { start: c.start, end: c.end } : null; };
+  window.Report = { render, toast, wirePricing, countUp, soundMap, mapLegend, fmtK, hookWindow };
 })();

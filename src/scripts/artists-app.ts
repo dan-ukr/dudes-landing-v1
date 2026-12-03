@@ -9,6 +9,7 @@ declare const Report: {
   render(el: HTMLElement, opts: { pro?: boolean; report?: unknown }): void;
   toast(msg: string): void;
   wirePricing(root: HTMLElement): void;
+  hookWindow(): { start: number; end: number } | null;
 };
 declare function loadStats(onUpdate: () => void): Promise<void>;
 
@@ -112,6 +113,19 @@ export function start() {
       Report.toast((x as Error).message);
       await loadScan();
     }
+  });
+  // The hook player's signed link expired (report.js fires 'md-audio-expired' on an audio error): fetch the scan again,
+  // without redrawing the report, and hand the player the fresh link (the upload's file, or a link scan's preview).
+  document.addEventListener('md-audio-expired', async e => {
+    const d = (e as CustomEvent<{ kind: 'hook' | 'preview'; done: (url: string | null) => void }>).detail;
+    const id = current?.id;
+    if (!id) return d.done(null);
+    try {
+      const s = await api.request<Scan>(`/artists/scans/${encodeURIComponent(id)}${topQuery()}`);
+      if (current?.id === id) current = s;
+      const h = (s.report as { hook?: { audioUrl?: string; preview?: { url?: string } } } | null)?.hook;
+      d.done((d.kind === 'preview' ? h?.preview?.url : h?.audioUrl) ?? null);
+    } catch { d.done(null); }
   });
   async function saveSettings(patch: Partial<Settings>) {
     settings = await api.request<Settings>('/artists/me/settings', { method: 'PUT', body: patch });
@@ -411,10 +425,10 @@ export function start() {
       try {
         let rep = current?.report as TeaserReport;
         if (rep?.teaser?.expiresAt && Date.parse(rep.teaser.expiresAt) < Date.now() + 60e3) { await loadScan(); rep = current?.report as TeaserReport; } // signed URL lasts an hour
-        const t = rep.teaser!;
+        const t = rep.teaser!, w = Report.hookWindow() ?? t; // the window the artist chose in the hook finder, if any
         const { makeTeaser } = await import('./artists-teaser');
         const { blob, ext } = await makeTeaser({
-          audioUrl: t.audioUrl, start: t.start, end: t.end, title: rep.track.title, artist: rep.track.artist ?? '',
+          audioUrl: t.audioUrl, start: w.start, end: w.end, title: rep.track.title, artist: rep.track.artist ?? '',
           mood: T(rep.profile.mood), near: rep.soundMap.near, you: rep.soundMap.you,
         }, p => { status.textContent = T('Recording… {pct}%', { pct: Math.round(p * 100) }); });
         const a = document.createElement('a'), name = `${(rep.track.title || 'teaser').replace(/[^\w\- ]+/g, '').trim() || 'teaser'}-teaser.${ext}`;
