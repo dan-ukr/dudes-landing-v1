@@ -109,8 +109,8 @@
       `${opts.summary ? `<p class="slate">${t('Your track on the sound map is at the top of this page.')}</p>` : `<div>${soundMap({ annotate: true })}${mapLegend}</div>`}
        <div class="fitrow">${(m.fit || []).map(f => `<div><div class="x${f.index === null || f.index < .8 ? ' lo' : ''}">${x1(f.index)}</div><div class="c">${CNAME[f.cc]}</div>
          <p>${f.index === null ? t('Not enough listeners yet: {of} people, we need {min}.', { of: f.of, min: MIN }) : t('{share}% of their tracks sound like yours, against {expected}% expected. {of} people.', { share: nf(f.share, 1).replace(/[.,]0$/, ''), expected, of: f.of })}</p></div>`).join('')}</div>
-       ${opts.summary ? '' : full ? `<div><h4 style="margin-bottom:12px">${t('Closest by sound')}</h4><ul class="rows">${m.closest.slice(0, 6).map(([a, t, s]) =>
-         `<li><span class="grow"><span class="t1">${esc(a)}</span> <span class="t2">${esc(t)}</span></span><span class="end">${t('{pct}% alike', { pct: Math.round(s * 100) })}</span></li>`).join('')}</ul></div>
+       ${opts.summary ? '' : full ? `<div><h4 style="margin-bottom:12px">${t('Closest by sound')}</h4><ul class="rows">${m.closest.slice(0, 6).map(([a, ttl, s]) =>
+         `<li><span class="grow"><span class="t1">${esc(a)}</span> <span class="t2">${esc(ttl)}</span></span><span class="end">${t('{pct}% alike', { pct: Math.round(s * 100) })}</span></li>`).join('')}</ul></div>
        <div class="figs" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">${crowd}
          <div class="fig"><dt>${t('Open and crowded lanes nearby')}</dt><small style="margin:4px 0 12px">${t('Right of the line: listeners keep more of it than exists.')}</small><div class="lanes">${lanes}</div></div></div>`
        : `${typeof m.crowdPct === 'number' ? `<div class="figs" style="grid-template-columns:minmax(0,1fr)">${crowd}</div>` : ''}
