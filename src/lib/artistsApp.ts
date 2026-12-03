@@ -5,6 +5,8 @@ export type Me = {
   email: string; plan: Plan; tracksUsed: number; tracksAllowed: number | null; monthResetsAt: string | null;
   redoLeftToday: number | null; adultConfirmed: boolean; paymentsLive: boolean;
 };
+/** GET/PUT /artists/me/settings. */
+export type Settings = { watchEmails: boolean };
 export type Track = { title: string; artist: string; cover: string | null; deezerId: number | null; year: number | null };
 export type Status = 'queued' | 'running' | 'done' | 'failed';
 export type ScanItem = { id: string; status: Status; track: Track; createdAt: string; updatedAt: string };

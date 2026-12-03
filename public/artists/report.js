@@ -238,10 +238,10 @@
   function watchSvg() {
     const W = 600, H = 220, P = 32, w = orSample('watch'), n = w.months.length;
     const x = i => n < 2 ? (W - 30) / 2 : P + i * (W - 2 * P - 30) / (n - 1), y = v => H - P - (Math.max(.3, Math.min(2.3, v)) - .3) / 2 * (H - 2 * P);
-    const pts = c => w.fit[c].map((v, i) => [i, v]).filter(([, v]) => typeof v === 'number');
+    const pts = c => (w.fit[c] || []).map((v, i) => [i, v]).filter(([, v]) => typeof v === 'number');
     const last = c => { const p = pts(c); return p.length ? p[p.length - 1] : null; };
     const col = { FR: '#59C7FF', ES: '#3781FC', IT: '#7F91AE' };
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Market fit per country over six months">
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Market fit per country over ${real ? n : 'six'} ${real && n === 1 ? 'month' : 'months'}">
       <line x1="${P}" x2="${W - P - 30}" y1="${y(1)}" y2="${y(1)}" stroke="#2D3A50" stroke-dasharray="3 5"/><text x="${P}" y="${y(1) - 8}" fill="#7F91AE" font-size="11" font-family="Inter">average</text>
       ${CC.filter(last).map(c => `${pts(c).length > 1 ? `<polyline fill="none" stroke="${col[c]}" stroke-width="2" stroke-linejoin="round" points="${pts(c).map(([i, v]) => `${x(i)},${y(v)}`).join(' ')}"/>` : `<circle cx="${x(last(c)[0])}" cy="${y(last(c)[1])}" r="4" fill="${col[c]}"/>`}
         <text x="${x(last(c)[0]) + 8}" y="${y(last(c)[1]) + 4}" fill="${col[c]}" font-size="12" font-family="Inter">${CNAME[c]}</text>`).join('')}
@@ -249,8 +249,10 @@
   }
   function watch() {
     const w = orSample('watch'), mine = real && !lockOf('watch');
-    return sec('sec-watch', 'Market watch', 'Your reports keep updating. Every month we re-scan and tell you what moved.', mine ? `Pro. ${w.months.length} ${w.months.length === 1 ? 'month' : 'months'} so far; each scan or redo adds a point.` : `Pro. ${ph('trend and alerts')}`,
-      `${watchSvg()}${w.alerts.length ? `<ul class="rows">${w.alerts.map(([, t, d]) => `<li><span class="grow"><span class="t1">${esc(t)}</span><div class="small slate">${esc(d)}</div></span></li>`).join('')}</ul>`
+    // Alerts: the API sends { kind, dir, cc, artist, from, to, since, title, text }; the sample keeps [icon, title, text].
+    const alerts = (w.alerts || []).map(a => Array.isArray(a) ? { title: a[1], text: a[2] } : a);
+    return sec('sec-watch', 'Market watch', 'Your reports keep updating. Every month we re-scan and tell you what moved.', mine ? `Pro. ${w.months.length} ${w.months.length === 1 ? 'month' : 'months'} so far; we re-scan every month and a redo updates this month.` : `Pro. ${ph('trend and alerts')}`,
+      `${watchSvg()}${alerts.length ? `<ul class="rows">${alerts.map(a => `<li><span class="grow"><span class="t1">${esc(a.title)}</span><div class="small slate">${esc(a.text)}</div></span></li>`).join('')}</ul>`
         : '<p class="slate">No alerts yet. We tell you here when your fit or your sound’s crowding moves.</p>'}`, lockOf('watch'));
   }
 

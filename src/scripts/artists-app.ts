@@ -1,7 +1,7 @@
 // artists.somedudes.xyz/app — the dashboard, fed by the MusicDude API (contract: musicdude/.superpowers/sdd/artists-web).
 // The report itself is drawn by public/artists/report.js (window.Report), the same renderer as /sample.
 import { createClient, isTrackLink, type ApiError } from '../lib/artistsClient';
-import { canRedo, scanErrorText, usageText, planText, tracksLeft, type Me, type ScanItem, type Scan } from '../lib/artistsApp';
+import { canRedo, scanErrorText, usageText, planText, tracksLeft, type Me, type ScanItem, type Scan, type Settings } from '../lib/artistsApp';
 
 declare const Report: {
   render(el: HTMLElement, opts: { pro?: boolean; report?: unknown }): void;
@@ -50,6 +50,28 @@ export function start() {
     renderPricing();
     renderRedo();
   }
+
+  // Settings (GET/PUT /artists/me/settings). Market-watch emails only matter on Pro (and admin).
+  let settings: Settings | null = null;
+  async function loadSettings() {
+    try { settings = await api.request<Settings>('/artists/me/settings'); } catch { settings = null; }
+    const box = $('watchMailBox'), cb = $('watchMail') as HTMLInputElement;
+    box.hidden = !settings || me?.plan === 'free';
+    if (settings) cb.checked = settings.watchEmails;
+  }
+  async function saveSettings(patch: Partial<Settings>) {
+    settings = await api.request<Settings>('/artists/me/settings', { method: 'PUT', body: patch });
+    return settings;
+  }
+  ($('watchMail') as HTMLInputElement).addEventListener('change', async e => {
+    const cb = e.target as HTMLInputElement;
+    cb.disabled = true;
+    try {
+      await saveSettings({ watchEmails: cb.checked });
+      Report.toast(cb.checked ? 'Market-watch emails on' : 'Market-watch emails off');
+    } catch (x) { cb.checked = !cb.checked; Report.toast((x as Error).message); }
+    cb.disabled = false;
+  });
 
   async function loadScans() {
     scans = await api.request<ScanItem[]>('/artists/scans');
@@ -228,6 +250,7 @@ export function start() {
     try {
       await loadScans();
       await loadMe();
+      await loadSettings();
       await loadScan(true);
     } catch (x) {
       if ((x as ApiError).status !== 401) $('hello').textContent = `${(x as Error).message} Reload the page to try again.`;
