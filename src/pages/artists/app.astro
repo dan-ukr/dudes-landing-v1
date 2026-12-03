@@ -29,6 +29,7 @@ export const prerender = false;
     .steps li:not(.done)::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); margin-right: 12px; }
     .amb-form { display: grid; gap: var(--s2); max-width: 34rem; margin-top: var(--s4); }
     .rows li.cur .t1 { color: var(--you); }
+    .toprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px var(--s3); padding: 12px 0; border-bottom: 1px solid var(--hair); }
     .state { padding: var(--s4) 0; display: grid; gap: var(--s2); max-width: 40rem; }
     .state .slate { color: var(--slate); }
     .tier .btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
@@ -72,6 +73,13 @@ export const prerender = false;
             <div class="grow"><div id="updatedLine"></div>
               <div class="changed" id="changed"></div></div>
             <button class="btn sm" id="redo" type="button">Redo analysis, free</button>
+          </div>
+          <div class="toprow" id="topRow" hidden>
+            <div class="billing" role="group" aria-label="Top artists in this report">
+              <button type="button" aria-pressed="true" data-top="include">Include top artists</button>
+              <button type="button" aria-pressed="false" data-top="exclude">No top artists</button>
+            </div>
+            <span class="micro" id="topNote"></span>
           </div>
           <p class="micro" style="margin-top:8px">Redo re-runs this report with the newest listener data, once a day per track. It doesn’t use a track from your plan.</p>
           <div class="state" id="working" hidden>

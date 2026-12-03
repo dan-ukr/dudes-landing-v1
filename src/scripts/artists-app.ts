@@ -58,7 +58,38 @@ export function start() {
     const box = $('watchMailBox'), cb = $('watchMail') as HTMLInputElement;
     box.hidden = !settings || me?.plan === 'free';
     if (settings) cb.checked = settings.watchEmails;
+    renderTop();
   }
+
+  // "Include top artists" / "No top artists": one choice per account, shown on every report. A switch applies at once
+  // (GET ?topArtists= for that request) and is saved with PUT so the next visit opens the same way.
+  type TopMode = 'include' | 'exclude';
+  type TopInfo = { mode: TopMode; cutoff: number | null; hidden: number };
+  const topQuery = () => settings?.topArtists ? `?topArtists=${settings.topArtists}` : '';
+  function renderTop() {
+    const info = (current?.report as { topArtists?: TopInfo } | undefined)?.topArtists;
+    const mode = info?.mode ?? settings?.topArtists;
+    $('topRow').hidden = !mode || !current?.report;
+    if (!mode) return;
+    document.querySelectorAll<HTMLButtonElement>('[data-top]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.top === mode)));
+    const cut = info?.cutoff;
+    $('topNote').textContent = mode === 'exclude' && typeof cut === 'number'
+      ? `Hiding artists with more than ${cut.toLocaleString('en-GB')} Deezer fans${info!.hidden ? ` (${info!.hidden} in this report)` : ''}.` : '';
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-top]').forEach(b => b.addEventListener('click', async () => {
+    const want = b.dataset.top as TopMode;
+    if (!settings || settings.topArtists === want) return;
+    const before = settings.topArtists;
+    settings = { ...settings, topArtists: want };
+    document.querySelectorAll<HTMLButtonElement>('[data-top]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.top === want)));
+    try {
+      await Promise.all([loadScan(), saveSettings({ topArtists: want })]);
+    } catch (x) {
+      settings = { ...settings!, topArtists: before };
+      Report.toast((x as Error).message);
+      await loadScan();
+    }
+  }));
   async function saveSettings(patch: Partial<Settings>) {
     settings = await api.request<Settings>('/artists/me/settings', { method: 'PUT', body: patch });
     return settings;
@@ -122,18 +153,19 @@ export function start() {
     if (!selected) { $('report').innerHTML = ''; return; }
     const id = selected;
     let s: Scan;
-    try { s = await api.request<Scan>(`/artists/scans/${encodeURIComponent(id)}`); }
+    try { s = await api.request<Scan>(`/artists/scans/${encodeURIComponent(id)}${topQuery()}`); }
     catch (x) { if (fresh) Report.toast((x as Error).message); timer = window.setTimeout(() => loadScan(), POLL_MS * 3); return; }
     if (id !== selected) return;
     const was = !fresh && current?.id === s.id ? current.status : null;
     current = s;
     const t = s.track ?? ({} as Scan['track']);
     $('title').textContent = t.title || 'Your track';
-    $('sub').textContent = [t.artist, t.year].filter(Boolean).join(', ') + '. Scanned from a link, so we had its 30-second preview.';
+    $('sub').textContent = [t.artist, t.year].filter(Boolean).join(', ') + (s.source === 'upload' ? '. From your uploaded file, the full track.' : '. Scanned from a link, so we had its 30-second preview.');
     $('player').innerHTML = t.deezerId ? `<iframe title="Listen on Deezer" src="https://widget.deezer.com/widget/dark/track/${encodeURIComponent(String(t.deezerId))}" allow="encrypted-media; clipboard-write" loading="lazy"></iframe>` : '';
     $('updatedLine').innerHTML = `Last updated <b>${esc(pretty(s.updatedAt))}</b>`;
     $('changed').textContent = s.lastRedoAt ? `Redone ${pretty(s.lastRedoAt)} with the newest listener data.` : 'First scan, so nothing to compare yet.';
     renderRedo();
+    renderTop();
     $('failed').hidden = s.status !== 'failed';
     if (s.status === 'failed') $('failedText').textContent = scanErrorText(s.error);
     const busy = s.status === 'queued' || s.status === 'running';

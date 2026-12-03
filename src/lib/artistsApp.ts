@@ -6,11 +6,11 @@ export type Me = {
   redoLeftToday: number | null; adultConfirmed: boolean; paymentsLive: boolean;
 };
 /** GET/PUT /artists/me/settings. */
-export type Settings = { watchEmails: boolean };
+export type Settings = { watchEmails: boolean; topArtists?: 'include' | 'exclude' };
 export type Track = { title: string; artist: string; cover: string | null; deezerId: number | null; year: number | null };
 export type Status = 'queued' | 'running' | 'done' | 'failed';
 export type ScanItem = { id: string; status: Status; track: Track; createdAt: string; updatedAt: string };
-export type Scan = { id: string; status: Status; error?: string; track: Track; report?: unknown; updatedAt: string; lastRedoAt: string | null };
+export type Scan = { id: string; status: Status; error?: string; track: Track; report?: unknown; updatedAt: string; lastRedoAt: string | null; source?: 'link' | 'upload' };
 
 const romeDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d);
 const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
