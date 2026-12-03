@@ -164,13 +164,15 @@ table.cmp td:first-child { padding-left: 12px; }
 .frames { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: flex-start; }
 .vframe { width: 252px; aspect-ratio: 9 / 16; border-radius: 20px; overflow: hidden; position: relative; flex: none;
   background: var(--canvas); border: 1px solid var(--line); padding: 20px 18px; display: flex; flex-direction: column; }
-.vframe > svg.stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .vframe > *:not(svg) { position: relative; }
-.vframe .t { font: 700 1.5rem/1.05 var(--display); letter-spacing: -.02em; }
-.vframe .a { color: var(--slate); font-size: .875rem; margin-top: 4px; }
-.vframe .big { font: 700 2.75rem/1 var(--display); letter-spacing: -.04em; color: var(--you); margin-top: auto; }
-.vframe .kv { display: flex; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--slate); border-top: 1px solid var(--hair); padding-top: 8px; margin-top: 8px; }
-.vframe .kv b { color: var(--paper); font-weight: 600; text-align: right; }
+.vframe .t { font: 700 1.5rem/1.05 var(--display); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.vframe .a { color: var(--slate); font-size: .875rem; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The card's sound map: its own box above the mood (the PNG draws the same layout, public/artists/report.js) */
+.vframe .cmap { display: block; width: 100%; height: 150px; margin-top: 12px; flex: none; }
+.vframe .big { font: 700 2.75rem/1 var(--display); letter-spacing: -.04em; color: var(--you); margin-top: auto; padding-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vframe .kv { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: start; gap: 8px; font-size: .75rem; line-height: 1.35; color: var(--slate); border-top: 1px solid var(--hair); padding-top: 7px; margin-top: 7px; }
+.vframe .kv span { white-space: nowrap; }
+.vframe .kv b { color: var(--paper); font-weight: 600; text-align: right; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vframe .foot { display: flex; align-items: center; gap: 8px; margin-top: var(--s2); font-size: .6875rem; color: var(--slate); }
 .vframe .foot img { width: 20px; height: 20px; border-radius: 5px; }
 .vframe .prog { height: 2px; background: var(--line); margin-top: 12px; }
@@ -206,7 +208,7 @@ input.in:focus { outline: none; border-color: var(--slate); }
 .tier ul li { padding-left: 16px; position: relative; }
 .tier ul li::before { content: ""; position: absolute; left: 0; top: .7em; width: 6px; height: 1px; background: var(--slate); }
 .tier .btn { align-self: flex-start; }
-.tier.pro h4::after { content: " — launch price"; font: 400 .9375rem/1 var(--body); color: var(--slate); }
+.tier.pro h4[data-launch]::after { content: " — " attr(data-launch); font: 400 .9375rem/1 var(--body); color: var(--slate); }
 .billing { display: flex; gap: var(--s2); font-size: .875rem; }
 .billing button { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; cursor: pointer; border-bottom: 1px solid transparent; }
 .billing button[aria-pressed="true"] { color: var(--paper); border-color: var(--paper); }
@@ -244,10 +246,10 @@ input.in:focus { outline: none; border-color: var(--slate); }
 .sample-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--s3); padding: 14px var(--s2); margin-bottom: var(--s4); border: 1px solid var(--you); border-radius: 14px; }
 .sample-banner b { color: var(--you); font: 700 1rem/1.2 var(--display); letter-spacing: .02em; text-transform: uppercase; }
 .sample-banner span { flex: 1; min-width: 14rem; color: var(--slate); font-size: .9375rem; }
-/* Early-access form */
-select.in { height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--paper); padding: 0 16px; font: 400 1rem/1 var(--body); width: 100%; }
-select.in:focus { outline: none; border-color: var(--slate); }
-.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+/* Forms */
 .form-err { color: #FF8A8A; font-size: .875rem; min-height: 1.3em; }
 .btn[disabled] { opacity: .6; cursor: default; }
 .btn { text-align: center; line-height: 1.2; }
+/* "Include top artists / No top artists" in the sounds-like section (the dashboard) */
+.toptabs { display: grid; gap: 8px; margin-top: var(--s2); }
+.toptabs .tabs { gap: var(--s2); }

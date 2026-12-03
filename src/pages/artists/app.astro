@@ -1,13 +1,20 @@
 ---
-// artists.somedudes.xyz/app: the real dashboard (the approved prototype's dashboard + report.js), fed by the
-// MusicDude API: /artists/me, the scans list, a new scan (link), the report, Redo, Plan and Ambassador.
+// artists.somedudes.xyz/app (and /it, /fr, /es): the dashboard (the approved prototype's dashboard + report.js), fed by
+// the MusicDude API: /artists/me, the scans list, a new scan (link or upload), the report, Redo, Plan and Ambassador.
 // Logged-out visitors are sent to /login (client-side: the token lives in the browser, like the app's web build).
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsPricing from '../../components/ArtistsPricing.astro';
+import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
+import { prefix, translator } from '../../i18n/artists';
 export const prerender = false;
+const lang = Astro.locals.lang ?? 'en';
+const t = translator(lang), b = prefix(lang);
+const logout = `<button class="textlink" type="button" data-logout style="font-size:inherit;color:var(--slate)">${t('Log out')}</button>`;
 ---
 <ArtistsLayout
-  title="Your scans · MusicDude for Artists"
-  description="Your MusicDude for Artists dashboard: scans, reports, plan."
+  lang={lang}
+  title={t('Your scans · MusicDude for Artists')}
+  description={t('Your MusicDude for Artists dashboard: scans, reports, plan.')}
   path="/app"
   noindex>
   <style is:global>
@@ -36,7 +43,6 @@ export const prerender = false;
     .upbar { height: 4px; background: var(--hair); border-radius: 2px; overflow: hidden; max-width: 34rem; }
     .upbar i { display: block; height: 100%; width: 0; background: var(--you); transition: width .2s; }
     .pickrows { display: grid; gap: 10px; }
-    .toprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px var(--s3); padding: 12px 0; border-bottom: 1px solid var(--hair); }
     .state { padding: var(--s4) 0; display: grid; gap: var(--s2); max-width: 40rem; }
     .state .slate { color: var(--slate); }
     .tier .btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
@@ -45,18 +51,18 @@ export const prerender = false;
 
   <div class="shell" id="shell" hidden>
     <aside class="rail">
-      <a class="brand" href="/"><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
+      <a class="brand" href={`${b}/`}><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
       <nav id="nav">
         <span class="bar-ind" aria-hidden="true"></span>
-        <a href="#top">Report</a>
-        <a href="#scans">Scans</a>
-        <a href="#new">New scan</a>
-        <a href="#plan">Plan</a>
-        <a href="#sec-ambassador">Ambassador</a>
+        <a href="#top">{t('Report')}</a>
+        <a href="#scans">{t('Scans')}</a>
+        <a href="#new">{t('New scan')}</a>
+        <a href="#plan">{t('Plan')}</a>
+        <a href="#sec-ambassador">{t('Ambassador')}</a>
       </nav>
-      <div class="acct"><span data-who></span><button class="textlink" type="button" data-logout style="justify-self:start;font-size:inherit;color:var(--slate)">Log out</button>
-        <span><a href="/terms">Terms</a>, <a href="/refunds">Refunds</a>, <a href="/privacy">Privacy</a></span>
-        <span>Payments handled by Paddle.com, our Merchant of Record.</span></div>
+      <div class="acct"><span data-who></span><span set:html={logout} />
+        <span><a href="/terms">{t('Terms')}</a>, <a href="/refunds">{t('Refunds')}</a>, <a href="/privacy">{t('Privacy')}</a></span>
+        <span>{t('Payments handled by Paddle.com, our Merchant of Record.')}</span></div>
     </aside>
 
     <main class="main">
@@ -65,9 +71,9 @@ export const prerender = false;
 
         <!-- No scans yet -->
         <div class="state" id="empty" hidden>
-          <h1 style="font-size:clamp(2.25rem,4.6vw,3.5rem)">Scan your first track</h1>
-          <p class="slate">Paste a Spotify or Deezer link below. We read its 30-second preview and compare it with every track we’ve analysed. It takes about a minute.</p>
-          <div><a class="btn" href="#new">New scan</a> <a class="textlink" href="/sample" style="margin-left:var(--s2)">See a sample report</a></div>
+          <h1 style="font-size:clamp(2.25rem,4.6vw,3.5rem)">{t('Scan your first track')}</h1>
+          <p class="slate">{t('Paste a Spotify or Deezer link below. We read its 30-second preview and compare it with every track we’ve analysed. It takes about a minute.')}</p>
+          <div><a class="btn" href="#new">{t('New scan')}</a> <a class="textlink" href={`${b}/sample`} style="margin-left:var(--s2)">{t('See a sample report')}</a></div>
         </div>
 
         <!-- The selected scan -->
@@ -79,32 +85,25 @@ export const prerender = false;
           <div class="fresh" id="fresh">
             <div class="grow"><div id="updatedLine"></div>
               <div class="changed" id="changed"></div></div>
-            <button class="btn sm" id="redo" type="button">Redo analysis, free</button>
-            <button class="textlink" id="versionBtn" type="button" hidden>Update version</button>
+            <button class="btn sm" id="redo" type="button">{t('Redo analysis, free')}</button>
+            <button class="textlink" id="versionBtn" type="button" hidden>{t('Update version')}</button>
             <input type="file" id="versionFile" accept=".mp3,.wav,.flac,.m4a,audio/*" hidden>
           </div>
           <div class="state" id="versionBox" hidden>
             <p id="versionText"></p>
             <div class="upbar" id="versionBar" hidden><i></i></div>
             <form class="newscan" id="asNewForm" hidden novalidate>
-              <input class="in" name="title" maxlength="200" aria-label="Title of the new track">
-              <button class="btn sm" type="submit">Scan it as a new track</button>
+              <input class="in" name="title" maxlength="200" aria-label={t('Title of the new track')}>
+              <button class="btn sm" type="submit">{t('Scan it as a new track')}</button>
             </form>
           </div>
-          <div class="toprow" id="topRow" hidden>
-            <div class="billing" role="group" aria-label="Top artists in this report">
-              <button type="button" aria-pressed="true" data-top="include">Include top artists</button>
-              <button type="button" aria-pressed="false" data-top="exclude">No top artists</button>
-            </div>
-            <span class="micro" id="topNote"></span>
-          </div>
-          <p class="micro" style="margin-top:8px">Redo re-runs this report with the newest listener data, once a day per track. It doesn’t use a track from your plan. <span id="versionHelp" hidden>Update version takes a new mix or master of the same song (shares the daily limit with Redo); if it doesn’t sound like the same song, you can scan it as a new track.</span></p>
+          <p class="micro" style="margin-top:8px">{t('Redo re-runs this report with the newest listener data, once a day per track. It doesn’t use a track from your plan.')} <span id="versionHelp" hidden>{t('Update version takes a new mix or master of the same song (shares the daily limit with Redo); if it doesn’t sound like the same song, you can scan it as a new track.')}</span></p>
           <div class="state" id="working" hidden>
             <p id="workingText"></p>
             <ol class="steps" id="steps"></ol>
           </div>
           <div class="state" id="failed" hidden>
-            <p><b>This scan didn’t work.</b></p>
+            <p><b>{t('This scan didn’t work.')}</b></p>
             <p class="slate" id="failedText"></p>
           </div>
         </div>
@@ -113,51 +112,52 @@ export const prerender = false;
       <div id="report"></div>
 
       <section class="panel" id="scans">
-        <h2>Scans</h2>
+        <h2>{t('Scans')}</h2>
         <p class="slate" id="usage"></p>
         <ul class="rows" id="scanList" style="margin-top:var(--s3)"></ul>
       </section>
 
       <section class="panel" id="new">
-        <h2>New scan</h2>
-        <p class="slate">Paste a Spotify or Deezer link, or upload a file. A link gives us its 30-second preview; an upload gives the full track, which the hook finder, mix check and teaser video need.</p>
+        <h2>{t('New scan')}</h2>
+        <p class="slate" id="newIntroLink">{t('Paste a Spotify or Deezer track link. We read its 30-second preview and compare it with every track we’ve analysed.')}</p>
+        <p class="slate" id="newIntroUpload" hidden>{t('Paste a Spotify or Deezer link, or upload a file. A link gives us its 30-second preview; an upload gives the full track, which the hook finder, mix check and teaser video need.')}</p>
         <form class="newscan" id="scanForm" novalidate>
-          <input class="in" name="link" inputmode="url" placeholder="Spotify or Deezer track link" aria-label="Track link" maxlength="500">
-          <button class="btn" type="submit" id="scanBtn">Scan track</button>
-          <label class="check" id="adultBox" hidden style="grid-column:1/-1"><input type="checkbox" id="adult"> <span>I’m 18 or older, and I agree to the <a href="/terms" target="_blank">terms</a> of MusicDude for Artists.</span></label>
+          <input class="in" name="link" inputmode="url" placeholder={t('Spotify or Deezer track link')} aria-label={t('Track link')} maxlength="500">
+          <button class="btn" type="submit" id="scanBtn">{t('Scan track')}</button>
+          <label class="check" id="adultBox" hidden style="grid-column:1/-1"><input type="checkbox" id="adult"> <span set:html={t('I’m 18 or older, and I agree to the <a href="/terms" target="_blank">terms</a> of MusicDude for Artists.')} /></label>
         </form>
         <p class="form-err" id="scanErr" role="alert" style="margin-top:8px"></p>
-        <div class="drop" id="drop">
-          <p>Drop an MP3, WAV, FLAC or M4A here, or <button class="textlink" type="button" id="pickBtn">choose a file</button>.</p>
-          <p class="micro">Up to 50 MB and 10 minutes. Unreleased is fine: only you see it, and we delete the file 30 days after the scan.</p>
+        <div class="drop" id="drop" hidden>
+          <p>{t('Drop an MP3, WAV, FLAC or M4A here, or')} <button class="textlink" type="button" id="pickBtn">{t('choose a file')}</button>.</p>
+          <p class="micro">{t('Up to 50 MB and 10 minutes. Unreleased is fine: only you see it, and we delete the file 30 days after the scan.')}</p>
           <input type="file" id="file" accept=".mp3,.wav,.flac,.m4a,audio/*" hidden>
         </div>
         <form class="upform" id="upForm" hidden novalidate>
           <p id="upName" class="small slate"></p>
-          <label class="f">Title<input class="in" name="title" maxlength="200" required></label>
-          <label class="f">Artist name<input class="in" name="artist" maxlength="200"></label>
+          <label class="f">{t('Title')}<input class="in" name="title" maxlength="200" required></label>
+          <label class="f">{t('Artist name')}<input class="in" name="artist" maxlength="200"></label>
           <div class="upbar" id="upBar" hidden><i></i></div>
           <p class="form-err" id="upErr" role="alert"></p>
-          <div class="ctas"><button class="btn" type="submit" id="upBtn">Upload and scan</button><button class="textlink" type="button" id="upCancel">Choose another file</button></div>
+          <div class="ctas"><button class="btn" type="submit" id="upBtn">{t('Upload and scan')}</button><button class="textlink" type="button" id="upCancel">{t('Choose another file')}</button></div>
         </form>
         <p class="micro" id="scanNote"></p>
       </section>
 
       <section class="panel" id="plan">
-        <h2>Plan</h2>
+        <h2>{t('Plan')}</h2>
         <p class="slate" style="max-width:40rem" id="planText"></p>
-        <div id="price" style="margin-top:var(--s4)"></div>
-        <label class="check" id="watchMailBox" hidden style="margin-top:var(--s3)"><input type="checkbox" id="watchMail"> <span>Market-watch emails: tell me by email when something moves for my tracks (at most once a month per track).</span></label>
-        <p class="micro" style="margin-top:var(--s3)">Signed in as <span data-who></span>. <button class="textlink" type="button" data-logout style="font-size:inherit;color:var(--slate)">Log out</button></p>
+        <div id="price" style="margin-top:var(--s4)"><ArtistsPricing lang={lang} /></div>
+        <label class="check" id="watchMailBox" hidden style="margin-top:var(--s3)"><input type="checkbox" id="watchMail"> <span>{t('Market-watch emails: tell me by email when something moves for my tracks (at most once a month per track).')}</span></label>
+        <p class="micro" style="margin-top:var(--s3)">{t('Signed in as')} <span data-who></span>. <span set:html={logout} /></p>
       </section>
 
       <section class="panel" id="sec-ambassador">
-        <div id="amb"></div>
+        <ArtistsAmbassador lang={lang} />
         <form class="amb-form" id="ambForm" novalidate>
-          <label class="f">Link to your post<input class="in" name="post" inputmode="url" placeholder="https://" maxlength="500"></label>
-          <label class="check"><input type="checkbox" name="ad"> My post is labelled as a paid partnership or #ad.</label>
+          <label class="f">{t('Link to your post')}<input class="in" name="post" inputmode="url" placeholder="https://" maxlength="500"></label>
+          <label class="check"><input type="checkbox" name="ad"> <span>{t('My post is labelled as a paid partnership or #ad.')}</span></label>
           <p class="form-err" id="ambErr" role="alert"></p>
-          <div><button class="btn" type="submit">Send for review</button></div>
+          <div><button class="btn" type="submit">{t('Send for review')}</button></div>
         </form>
       </section>
     </main>

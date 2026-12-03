@@ -2,6 +2,7 @@
 // shows its own checkout overlay). Loaded only when the API says payments are live, so the dashboard stays light.
 import { Purchases, PurchasesError, ErrorCode, type Package } from '@revenuecat/purchases-js';
 import { pickPackages, OFFERING_ID, type ArtistPackages } from '../lib/artistsApp';
+import { T, lang } from '../lib/artistsI18n';
 
 /** The Paddle app's public RevenueCat key: public by design (it only lists products and starts checkouts). */
 const RC_PUBLIC_KEY = 'pdl_FwmKoRjPTJEkzsYtzKuYqDtiqkzQ';
@@ -18,16 +19,16 @@ export async function loadBilling(appUserId: string): Promise<Billing> {
   if (p.getAppUserId() !== appUserId) await p.changeUser(appUserId);
   const offerings = await p.getOfferings();
   const offering = offerings.all[OFFERING_ID] ?? offerings.current;
-  if (!offering) throw new Error('Checkout isn’t available right now. Try again later.');
+  if (!offering) throw new Error(T('Checkout isn’t available right now. Try again later.'));
   return {
     packages: pickPackages(offering.availablePackages),
     async buy(pkg, email) {
       try {
-        await p.purchase({ rcPackage: pkg, customerEmail: email, defaultLocale: 'en' });
+        await p.purchase({ rcPackage: pkg, customerEmail: email, selectedLocale: lang(), defaultLocale: 'en' });
         return 'bought';
       } catch (e) {
         if (e instanceof PurchasesError && e.errorCode === ErrorCode.UserCancelledError) return null;
-        throw new Error(e instanceof Error && e.message ? e.message : 'The payment didn’t go through. Nothing was charged.');
+        throw new Error(e instanceof Error && e.message ? e.message : T('The payment didn’t go through. Nothing was charged.'));
       }
     },
     async managementUrl() {

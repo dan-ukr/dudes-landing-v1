@@ -2,6 +2,8 @@
 // Accounts are normal MusicDude accounts; the session follows the app's pattern: a 30-day JWT in storage,
 // swapped for a fresh one once it is a week old, and a 401 means the session is over (back to /login).
 
+import { T } from './artistsI18n';
+
 export const API_BASE = 'https://musicdude-bcwt.onrender.com';
 /** Local testing only: on *.localhost, localStorage 'md-artists-api' (e.g. http://localhost:3000) replaces the API. */
 function apiBase(): string {
@@ -62,7 +64,8 @@ const MESSAGES: [RegExp, string][] = [
 export function serverMessage(raw: unknown, fallback: string): string {
   const first = Array.isArray(raw) ? raw.find((m): m is string => typeof m === 'string') : raw;
   if (typeof first !== 'string' || !first) return fallback;
-  return MESSAGES.find(([re]) => re.test(first))?.[1] ?? first;
+  const known = MESSAGES.find(([re]) => re.test(first))?.[1];
+  return known ? T(known) : first;
 }
 
 type Store = { get(): string | null; set(v: string | null): void };
@@ -101,14 +104,14 @@ export function createClient(opts: { base?: string; store?: Store; fetch?: typeo
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       });
     } catch {
-      throw new ApiError(0, 'No connection. Try again in a minute.');
+      throw new ApiError(0, T('No connection. Try again in a minute.'));
     }
     const body = await res.json().catch(() => ({})) as { error?: string; message?: unknown };
     if (res.status === 401 && token && !path.startsWith('/auth/')) {
       store.set(null);
       opts.onSignedOut?.();
     }
-    if (!res.ok) throw new ApiError(res.status, serverMessage(body.message, 'Something went wrong. Try again in a minute.'), body.error);
+    if (!res.ok) throw new ApiError(res.status, serverMessage(body.message, T('Something went wrong. Try again in a minute.')), body.error);
     return body as T;
   }
 

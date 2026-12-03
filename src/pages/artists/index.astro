@@ -1,11 +1,18 @@
 ---
-// artists.somedudes.xyz/ (rewritten here by src/middleware.ts). Port of the approved prototype's index.html.
+// artists.somedudes.xyz/ (rewritten here by src/middleware.ts; /it, /fr, /es for the other languages).
+// Port of the approved prototype's index.html.
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsPricing from '../../components/ArtistsPricing.astro';
+import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
+import { prefix, translator } from '../../i18n/artists';
 export const prerender = false;
+const lang = Astro.locals.lang ?? 'en';
+const t = translator(lang), b = prefix(lang);
 ---
 <ArtistsLayout
-  title="MusicDude for Artists: see where your track sits in the market"
-  description="Scan a track and see where it sits in the market: its sound, the artists next to it, and how it fits listeners in France, Italy and Spain. Early access is open."
+  lang={lang}
+  title={t('MusicDude for Artists: see where your track sits in the market')}
+  description={t('Scan a track and see where it sits in the market: its sound, the artists next to it, and how it fits listeners in France, Italy and Spain. Start free.')}
   path="/">
   <style is:global>
     .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s6); align-items: end; padding: var(--s8) 0 var(--s6); }
@@ -32,87 +39,88 @@ export const prerender = false;
     footer { border-top: 1px solid var(--hair); margin-top: var(--s12); padding: var(--s4) 0 var(--s6); color: var(--muted); font-size: .875rem; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
     footer a { color: var(--slate); }
+    .topbar nav { flex-wrap: wrap; justify-content: flex-end; }
     @media (max-width: 420px) { .topbar .textlink { display: none; } }
   </style>
 
   <header class="topbar">
-    <a class="brand" href="/"><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
-    <nav><a class="textlink" href="/login">Log in</a><a class="btn sm" href="/login?mode=register">Start free</a></nav>
+    <a class="brand" href={`${b}/`}><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
+    <nav><a class="textlink" href={`${b}/login`}>{t('Log in')}</a><a class="btn sm" href={`${b}/login?mode=register`}>{t('Start free')}</a></nav>
   </header>
 
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1>See where your track sits in the market.</h1>
-        <p class="sub">Paste a Spotify or Deezer link. We listen to the audio and show you its sound, the artists next to it, and how it fits listeners in France, Italy and Spain, before you spend anything on promotion.</p>
-        <div class="ctas"><a class="btn" href="/login?mode=register">Start free</a><a class="textlink" href="#sample">See a sample report</a></div>
+        <h1>{t('See where your track sits in the market.')}</h1>
+        <p class="sub">{t('Paste a Spotify or Deezer link. We listen to the audio and show you its sound, the artists next to it, and how it fits listeners in France, Italy and Spain, before you spend anything on promotion.')}</p>
+        <div class="ctas"><a class="btn" href={`${b}/login?mode=register`}>{t('Start free')}</a><a class="textlink" href="#sample">{t('See a sample report')}</a></div>
       </div>
       <figure>
         <div id="heroMap"></div>
-        <figcaption class="micro">A real map. An indie-pop track from 2023 among the tracks we’ve analysed by sound; close together means similar sound.</figcaption>
+        <figcaption class="micro">{t('A real map. An indie-pop track from 2023 among the tracks we’ve analysed by sound; close together means similar sound.')}</figcaption>
       </figure>
     </section>
 
     <section class="block">
-      <h2>What you get here that you don’t get anywhere else</h2>
+      <h2>{t('What you get here that you don’t get anywhere else')}</h2>
       <ul class="claims">
-        <li><b>Your future fans, not just your current ones</b><span>Spotify for Artists shows who already listens. We show who would.</span></li>
-        <li><b>Analysis of the sound itself</b><span>Not genre tags or playlists: the audio of your track.</span></li>
-        <li><b>Matched against real people’s whole libraries</b><span>Across Spotify, Apple Music and YouTube, not one platform.</span></li>
-        <li><b>What people actually play, live, in any app</b><span>Real listening times in France, Italy and Spain, shown once enough people are behind them.</span></li>
-        <li><b>Mood tags from real listeners</b><span>Votes from people, not an algorithm’s guess.</span></li>
-        <li><b>Your track inside a game real people play</b><span>A “Featured new artist” spot in MusicDude trivia, on Pro.</span></li>
-        <li><b>Free re-analysis, any time your market moves</b><span>Redo any report once a day, at no cost.</span></li>
+        <li><b>{t('Your future fans, not just your current ones')}</b><span>{t('Spotify for Artists shows who already listens. We show who would.')}</span></li>
+        <li><b>{t('Analysis of the sound itself')}</b><span>{t('Not genre tags or playlists: the audio of your track.')}</span></li>
+        <li><b>{t('Matched against real people’s whole libraries')}</b><span>{t('Across Spotify, Apple Music and YouTube, not one platform.')}</span></li>
+        <li><b>{t('What people actually play, live, in any app')}</b><span>{t('Real listening times in France, Italy and Spain, shown once enough people are behind them.')}</span></li>
+        <li><b>{t('Mood tags from real listeners')}</b><span>{t('Votes from people, not an algorithm’s guess.')}</span></li>
+        <li><b>{t('Your track inside a game real people play')}</b><span>{t('A “Featured new artist” spot in MusicDude trivia, on Pro.')}</span></li>
+        <li><b>{t('Free re-analysis, any time your market moves')}</b><span>{t('Redo any report once a day, at no cost.')}</span></li>
       </ul>
     </section>
 
     <section class="block">
-      <h2>Then act on it</h2>
-      <p class="lede">Every report ends in things to do, not just numbers to look at.</p>
+      <h2>{t('Then act on it')}</h2>
+      <p class="lede">{t('Every report ends in things to do, not just numbers to look at.')}</p>
       <ul class="rows" style="margin-top:var(--s4)">
-        <li><span class="grow"><b>Hook finder</b><div class="slate">The 15–30 seconds to use for TikTok and Reels, with exact timestamps.</div></span></li>
-        <li><span class="grow"><b>Which song should be my single?</b><div class="slate">Compare 2–5 demos market by market and see which to lead with.</div></span></li>
-        <li><span class="grow"><b>Playlists to pitch, and the pitch</b><div class="slate">Public playlists that already carry your sound, and a pitch written from your analysis.</div></span></li>
-        <li><span class="grow"><b>Release plan</b><div class="slate">Four weeks: release day, when to pitch whom, how to split your ad budget across France, Italy and Spain.</div></span></li>
-        <li><span class="grow"><b>Market watch, on Pro</b><div class="slate">Your reports keep updating, and we tell you when a sound-alike artist rises or your spot gets crowded.</div></span></li>
+        <li><span class="grow"><b>{t('Hook finder')}</b><div class="slate">{t('The 15–30 seconds to use for TikTok and Reels, with exact timestamps.')}</div></span></li>
+        <li><span class="grow"><b>{t('Which song should be my single?')}</b><div class="slate">{t('Compare 2–5 demos market by market and see which to lead with.')}</div></span></li>
+        <li><span class="grow"><b>{t('Playlists to pitch, and the pitch')}</b><div class="slate">{t('Public playlists that already carry your sound, and a pitch written from your analysis.')}</div></span></li>
+        <li><span class="grow"><b>{t('Release plan')}</b><div class="slate">{t('Four weeks: release day, when to pitch whom, how to split your ad budget across France, Italy and Spain.')}</div></span></li>
+        <li><span class="grow"><b>{t('Market watch, on Pro')}</b><div class="slate">{t('Your reports keep updating, and we tell you when a sound-alike artist rises or your spot gets crowded.')}</div></span></li>
       </ul>
     </section>
 
     <section class="block" id="sample" style="scroll-margin-top:var(--s3)">
-      <h2>Sample report: an indie-pop track, 2019</h2>
-      <p class="lede">A real scan of a track from our catalogue, with real numbers. This is the part you get for free. <a href="/sample">Open the full sample report</a>.</p>
+      <h2>{t('Sample report: an indie-pop track, 2019')}</h2>
+      <p class="lede">{t('A real scan of a track from our catalogue, with real numbers. This is the part you get for free.')} <a href={`${b}/sample`}>{t('Open the full sample report')}</a>.</p>
       <div id="report"></div>
     </section>
 
     <section class="block">
-      <h2>Small today, real, and growing</h2>
+      <h2>{t('Small today, real, and growing')}</h2>
       <p class="counts" id="counts"></p>
       <p class="micro" id="updated" style="margin-top:var(--s2)"></p>
     </section>
 
     <section class="block" id="pricing" style="scroll-margin-top:var(--s3)">
-      <h2>Start free. Pay when it’s release time.</h2>
-      <div id="price" style="margin-top:var(--s4)"><div class="price-grid"><div class="tier"><h4>Free</h4><div class="amt"><b>€0</b><span>1 track</span></div><ul><li>Sound profile</li><li>Market position summary</li><li>Shareable sound card, with MusicDude branding</li></ul><a class="btn line" href="/login?mode=register&amp;plan=free">Start free</a></div><div class="tier"><h4>Release report</h4><div class="amt"><b>€12</b><span>per track, one-off</span></div><ul><li>The full report for one track</li><li>Hook finder, single picker, playlists, pitch and release plan</li><li>No ongoing updates</li></ul><a class="btn line" href="/login?mode=register&amp;plan=release">Get a release report</a></div><div class="tier pro"><h4>Pro</h4><div class="amt"><b>€8</b><span>a month</span></div><p class="micro">or €69 a year, about 2 months free</p><ul><li>3 tracks a month, full report for each</li><li>Market watch: your reports keep updating</li><li>Teaser videos from your hook</li><li>“Featured new artist” spot in MusicDude trivia</li><li>Extra tracks at €3 each</li></ul><a class="btn" href="/login?mode=register&amp;plan=pro">Go Pro</a></div></div><div style="display:grid;gap:8px;margin-top:24px;max-width:44rem"><p><b>Founding members.</b> The first 100 Pro subscribers keep the launch price for as long as they stay subscribed. After that, the price goes up as our listener base grows.</p><p class="micro">Prices include VAT. For artists aged 18 and over. Payments handled by Paddle.com, our Merchant of Record.</p></div></div>
+      <h2>{t('Start free. Pay when it’s release time.')}</h2>
+      <div id="price" style="margin-top:var(--s4)"><ArtistsPricing lang={lang} /></div>
     </section>
 
-    <section class="block" id="amb"><div style="display:grid;gap:12px;max-width:44rem"><h3>Ambassadors get Pro free, for life</h3><p class="slate">Post about MusicDude for Artists on your socials and we’ll give you Pro for free: the same 3 tracks a month.</p><p class="micro">Your post must be labelled as a paid partnership or #ad. We approve every Ambassador by hand. 18+ only.</p></div></section>
+    <section class="block" id="amb"><ArtistsAmbassador lang={lang} /></section>
   </main>
 
-  <footer><div class="wrap"><a href="/terms">Terms for artists</a><a href="/refunds">Refunds</a><a href="/privacy">Privacy</a><a href="https://somedudes.xyz/">somedudes.xyz</a><span>Payments handled by Paddle.com, our Merchant of Record.</span></div></footer>
+  <footer><div class="wrap"><a href="/terms">{t('Terms for artists')}</a><a href="/refunds">{t('Refunds')}</a><a href="/privacy">{t('Privacy')}</a><a href="https://somedudes.xyz/">somedudes.xyz</a><span>{t('Payments handled by Paddle.com, our Merchant of Record.')}</span></div></footer>
 
   <script is:inline src="/artists/data.js"></script>
   <script is:inline src="/artists/report.js"></script>
   <script is:inline src="/artists/stats.js"></script>
   <script is:inline>
     document.getElementById('heroMap').innerHTML = Report.soundMap({ annotate: true, ripple: true });
-    const pr = document.getElementById('price'); pr.innerHTML = Report.pricing('/login?mode=register', { start: true }); Report.wirePricing(pr);
-    document.getElementById('amb').innerHTML = Report.ambassador();
+    Report.wirePricing(document.getElementById('price'));
     function paint() {
       Report.render(document.getElementById('report'), { preview: true });
-      const n = (v, k) => `<b data-count="${v}"${k ? ' data-fmt="k"' : ''}>${k ? Report.fmtK(v) : v.toLocaleString('en-GB')}</b>`;
-      document.getElementById('counts').innerHTML =
-        `We’ve analysed ${n(stats.tracksAnalysed, true)} tracks by sound. ${n(stats.librariesImported)} people have shared their music libraries, ${n(stats.libraries.FR)} of them in France, ${n(stats.libraries.IT)} in Italy and ${n(stats.libraries.ES)} in Spain. Together they’ve logged ${n(stats.playsLogged)} plays, ≈ ${n(stats.listeningHours)} hours of listening, and cast ${n(stats.moodVotes)} mood votes.`;
-      document.getElementById('updated').textContent = 'Updated daily. Last update ' + new Date(stats.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+      const n = (v, k) => `<b data-count="${v}"${k ? ' data-fmt="k"' : ''}>${k ? Report.fmtK(v) : v.toLocaleString(MD_LOC)}</b>`;
+      document.getElementById('counts').innerHTML = mdT('We’ve analysed {tracks} tracks by sound. {people} people have shared their music libraries, {fr} of them in France, {it} in Italy and {es} in Spain. Together they’ve logged {plays} plays, ≈ {hours} hours of listening, and cast {votes} mood votes.', {
+        tracks: n(stats.tracksAnalysed, true), people: n(stats.librariesImported), fr: n(stats.libraries.FR), it: n(stats.libraries.IT), es: n(stats.libraries.ES),
+        plays: n(stats.playsLogged), hours: n(stats.listeningHours), votes: n(stats.moodVotes) });
+      document.getElementById('updated').textContent = mdT('Updated daily. Last update {date}.', { date: new Date(stats.updated).toLocaleDateString(MD_LOC, { day: 'numeric', month: 'long', year: 'numeric' }) });
       Report.countUp(document.getElementById('counts'));
     }
     paint();

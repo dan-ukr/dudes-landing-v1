@@ -1,11 +1,18 @@
 ---
-// artists.somedudes.xyz/sample: the prototype's dashboard as a read-only sample report (no account, no scans).
+// artists.somedudes.xyz/sample (and /it, /fr, /es): the prototype's dashboard as a read-only sample report.
 import ArtistsLayout from '../../layouts/ArtistsLayout.astro';
+import ArtistsPricing from '../../components/ArtistsPricing.astro';
+import ArtistsAmbassador from '../../components/ArtistsAmbassador.astro';
+import { LOCALE, prefix, translator } from '../../i18n/artists';
 export const prerender = false;
+const lang = Astro.locals.lang ?? 'en';
+const t = translator(lang), b = prefix(lang);
+const scanned = new Date('2026-12-02T12:00:00Z').toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' });
 ---
 <ArtistsLayout
-  title="Sample report · MusicDude for Artists"
-  description="A full MusicDude for Artists report on a real track from our catalogue: sound profile, market position, sounds-like artists by country, playlists, pitch and release plan."
+  lang={lang}
+  title={t('Sample report · MusicDude for Artists')}
+  description={t('A full MusicDude for Artists report on a real track from our catalogue: sound profile, market position, sounds-like artists by country, playlists, pitch and release plan.')}
   path="/sample"
   noindex>
   <style is:global>
@@ -22,46 +29,44 @@ export const prerender = false;
 
   <div class="shell">
     <aside class="rail">
-      <a class="brand" href="/"><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
+      <a class="brand" href={`${b}/`}><img src="/artists/logo.png" alt=""><span>MusicDude<span>for Artists</span></span></a>
       <nav id="nav">
         <span class="bar-ind" aria-hidden="true"></span>
-        <a href="#top">Report</a>
-        <a href="#sec-hook">Hook finder</a>
-        <a href="#sec-single">Single picker</a>
-        <a href="#sec-watch">Market watch</a>
-        <a href="#sec-trivia">Trivia</a>
-        <a href="#plan">Plan</a>
-        <a href="#sec-ambassador">Ambassador</a>
+        <a href="#top">{t('Report')}</a>
+        <a href="#sec-hook">{t('Hook finder')}</a>
+        <a href="#sec-single">{t('Single picker')}</a>
+        <a href="#sec-watch">{t('Market watch')}</a>
+        <a href="#sec-trivia">{t('Trivia')}</a>
+        <a href="#plan">{t('Plan')}</a>
+        <a href="#sec-ambassador">{t('Ambassador')}</a>
       </nav>
-      <div class="acct"><span>Sample report, read-only.</span><a href="/login">Join early access</a>
-        <span><a href="/terms">Terms</a>, <a href="/refunds">Refunds</a>, <a href="/privacy">Privacy</a></span>
-        <span>Payments handled by Paddle.com, our Merchant of Record.</span></div>
+      <div class="acct"><span>{t('Sample report, read-only.')}</span><a href={`${b}/login?mode=register`}>{t('Start free')}</a>
+        <span><a href="/terms">{t('Terms')}</a>, <a href="/refunds">{t('Refunds')}</a>, <a href="/privacy">{t('Privacy')}</a></span>
+        <span>{t('Payments handled by Paddle.com, our Merchant of Record.')}</span></div>
     </aside>
 
     <main class="main">
       <section id="top" style="scroll-margin-top:var(--s3)">
-        <div class="sample-banner"><b>Sample report</b><span>A real scan of a track from our catalogue, not a customer’s. Read-only: accounts open at launch.</span><a class="btn sm" href="/login">Join early access</a></div>
+        <div class="sample-banner"><b>{t('Sample report')}</b><span>{t('A real scan of a track from our catalogue, not a customer’s. Read-only: scan your own track for free.')}</span><a class="btn sm" href={`${b}/login?mode=register`}>{t('Start free')}</a></div>
         <div class="head">
-          <h1>Sample track</h1><p class="who">An indie-pop track, 2019. Scanned from a link, so we had its 30-second preview.</p>
+          <h1>{t('Sample track')}</h1><p class="who">{t('An indie-pop track, 2019. Scanned from a link, so we had its 30-second preview.')}</p>
         </div>
         <div class="fresh">
-          <div class="grow"><div>Last updated <b>2 December 2026</b></div>
-            <div class="changed">First scan, so nothing to compare yet.</div></div>
+          <div class="grow"><div>{t('Last updated')} <b>{scanned}</b></div>
+            <div class="changed">{t('First scan, so nothing to compare yet.')}</div></div>
         </div>
-        <p class="micro" style="margin-top:8px">With an account you can redo any report for free, once a day per track, with the newest listener data.</p>
+        <p class="micro" style="margin-top:8px">{t('With an account you can redo any report for free, once a day per track, with the newest listener data.')}</p>
       </section>
 
       <div id="report"></div>
 
       <section class="panel" id="plan">
-        <h2>Plan</h2>
-        <p class="slate" style="max-width:40rem">Free gets you one track: its sound profile, a market summary and the sound card. A release report covers one track in full; Pro gives you three a month that keep updating.</p>
-        <div id="price" style="margin-top:var(--s4)"></div>
+        <h2>{t('Plan')}</h2>
+        <p class="slate" style="max-width:40rem">{t('Free gets you one track: its sound profile, a market summary and the sound card. A release report covers one track in full; Pro gives you three a month that keep updating.')}</p>
+        <div id="price" style="margin-top:var(--s4)"><ArtistsPricing lang={lang} /></div>
       </section>
 
-      <section class="panel" id="sec-ambassador">
-        <div id="amb"></div>
-      </section>
+      <section class="panel" id="sec-ambassador"><ArtistsAmbassador lang={lang} /></section>
     </main>
   </div>
 
@@ -70,8 +75,7 @@ export const prerender = false;
   <script is:inline src="/artists/stats.js"></script>
   <script is:inline>
     const $ = id => document.getElementById(id);
-    const pr = $('price'); pr.innerHTML = Report.pricing('/login?mode=register', { start: true }); Report.wirePricing(pr);
-    $('amb').innerHTML = Report.ambassador();
+    Report.wirePricing($('price'));
 
     // Rail: sliding indicator follows the section in view; clicking a link flashes its section title.
     const nav = $('nav'), ind = nav.querySelector('.bar-ind'), links = [...nav.querySelectorAll('a')];

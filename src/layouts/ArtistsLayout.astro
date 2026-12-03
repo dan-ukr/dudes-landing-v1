@@ -1,19 +1,25 @@
 ---
 // Shell for artists.somedudes.xyz (MusicDude for Artists). Separate from the somedudes.xyz layout on purpose:
 // the artists pages use the approved prototype's own styles (public/artists/styles.css).
+// Languages: English at /, Italian/French/Spanish at /it, /fr, /es (hreflang alternates for each page).
+import { DICTS, LOCALE, prefix, translator, type Lang } from '../i18n/artists';
 interface Props {
   title: string;
   description: string;
-  path: string;        // path on artists.somedudes.xyz, for the canonical URL
+  path: string;        // path on artists.somedudes.xyz without the language prefix, for canonical/hreflang URLs
+  lang: Lang;
   noindex?: boolean;
 }
-const { title, description, path, noindex = false } = Astro.props;
+const { title, description, path, lang, noindex = false } = Astro.props;
 const ORIGIN = 'https://artists.somedudes.xyz';
-const canonical = ORIGIN + path;
+const at = (l: Lang) => ORIGIN + prefix(l) + (path === '/' && l !== 'en' ? '' : path);
+const canonical = at(lang);
 const ogImage = ORIGIN + '/artists/og.png';
+const dict = DICTS[lang];
+const t = translator(lang);
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,13 +32,14 @@ const ogImage = ORIGIN + '/artists/og.png';
   <meta name="theme-color" content="#080B12">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MusicDude for Artists">
+  <meta property="og:locale" content={LOCALE[lang].replace('-', '_')}>
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description}>
   <meta property="og:url" content={canonical}>
   <meta property="og:image" content={ogImage}>
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MusicDude for Artists sound card: a track on the sound map, its mood, tempo and strongest market">
+  <meta property="og:image:alt" content={t('MusicDude for Artists sound card: a track on the sound map, its mood, tempo and strongest market')}>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content={title}>
   <meta name="twitter:description" content={description}>
@@ -40,6 +47,11 @@ const ogImage = ORIGIN + '/artists/og.png';
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Wix+Madefor+Display:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/artists/styles.css">
+  <script is:inline define:vars={{ lang, dict, loc: LOCALE[lang], base: prefix(lang) }}>
+    // For the browser scripts (report.js, the dashboard): the language, its dictionary, t() and the URL prefix.
+    window.MD_LANG = lang; window.MD_T = dict; window.MD_LOC = loc; window.MD_BASE = base;
+    window.mdT = (s, v) => { const r = dict[s] ?? s; return v ? r.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : r; };
+  </script>
   <slot name="head" />
 </head>
 <body>

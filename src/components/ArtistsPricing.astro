@@ -1,0 +1,38 @@
+---
+// The three plans, rendered on the server (crawlers and Paddle's review see the prices). Buttons sign up first
+// (/login?mode=register&plan=…); on /app the dashboard turns them into checkout buttons (src/scripts/artists-app.ts).
+// The Monthly/Yearly switch is wired by Report.wirePricing (public/artists/report.js).
+import { prefix, translator, type Lang } from '../i18n/artists';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = translator(lang);
+const go = (plan: string) => `${prefix(lang)}/login?mode=register&plan=${plan}`;
+const tiers = [
+  { id: 'free', name: t('Free'), price: '€0', per: t('1 track'), cta: t('Start free'),
+    items: [t('Sound profile'), t('Market position summary'), t('Shareable sound card, with MusicDude branding')] },
+  { id: 'release', name: t('Release report'), price: '€12', per: t('per track, one-off'), cta: t('Get a release report'),
+    items: [t('The full report for one track'), t('Hook finder, single picker, playlists, pitch and release plan'), t('No ongoing updates')] },
+  { id: 'pro', name: t('Pro'), price: '€8', per: t('a month'), cta: t('Go Pro'),
+    items: [t('3 tracks a month, full report for each'), t('Market watch: your reports keep updating'), t('Teaser videos from your hook'), t('“Featured new artist” spot in MusicDude trivia'), t('Extra tracks at €3 each')] },
+];
+---
+<div class="price-grid">
+  {tiers.map(tier => (
+    <div class={`tier${tier.id === 'pro' ? ' pro' : ''}`}>
+      <h4 data-launch={tier.id === 'pro' ? t('launch price') : undefined}>{tier.name}</h4>
+      <div class="amt"><b data-price={tier.id}>{tier.price}</b><span data-per={tier.id}>{tier.per}</span></div>
+      {tier.id === 'pro' && (
+        <div class="billing" role="group" aria-label={t('Billing')}>
+          <button type="button" aria-pressed="true" data-bill="m">{t('Monthly')}</button>
+          <button type="button" aria-pressed="false" data-bill="y">{t('Yearly, {price}', { price: '€69' })}</button>
+        </div>
+      )}
+      <ul>{tier.items.map(i => <li>{i}</li>)}</ul>
+      <a class={`btn${tier.id === 'pro' ? '' : ' line'}`} href={go(tier.id)} data-plan={tier.id}>{tier.cta}</a>
+    </div>
+  ))}
+</div>
+<div style="display:grid;gap:8px;margin-top:24px;max-width:44rem">
+  <p><b>{t('Founding members.')}</b> {t('The first {n} Pro subscribers keep the launch price for as long as they stay subscribed. After that, the price goes up as our listener base grows.', { n: 100 })}</p>
+  <p class="micro">{t('Prices include VAT. For artists aged 18 and over. Payments handled by Paddle.com, our Merchant of Record.')}</p>
+</div>

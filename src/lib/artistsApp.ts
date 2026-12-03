@@ -1,4 +1,5 @@
 // Shapes and wording for artists.somedudes.xyz/app (API contract: musicdude/.superpowers/sdd/artists-web/stage2-contract.md).
+import { T, LOC } from './artistsI18n';
 
 export type Plan = 'free' | 'pro' | 'admin';
 export type Me = {
@@ -6,6 +7,8 @@ export type Me = {
   redoLeftToday: number | null; adultConfirmed: boolean; paymentsLive: boolean;
   /** RevenueCat app user id for the web checkout (the same customer as the app). */
   rcAppUserId?: string | null;
+  /** The API has file storage: show the upload box. */
+  uploadsEnabled?: boolean;
 };
 /** GET/PUT /artists/me/settings. */
 export type Settings = { watchEmails: boolean; topArtists?: 'include' | 'exclude' };
@@ -17,7 +20,7 @@ export type Scan = { id: string; status: Status; error?: string; track: Track; r
   source?: 'link' | 'upload'; version?: number; versionResult?: VersionResult | null };
 
 const romeDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d);
-const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const longDate = (iso: string) => new Date(iso).toLocaleDateString(LOC(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /** Redo: once per Rome day per scan; a failed scan can always be retried; admin has no limit. The API decides in the end. */
 export function canRedo(scan: Pick<Scan, 'status' | 'lastRedoAt'>, me: Pick<Me, 'redoLeftToday'> | null, now = new Date()): boolean {
@@ -31,17 +34,19 @@ export function tracksLeft(me: Me): number {
 }
 
 export function usageText(me: Me): string {
-  if (me.plan === 'admin') return 'Admin account: unlimited scans.';
+  if (me.plan === 'admin') return T('Admin account: unlimited scans.');
   if (me.plan === 'pro') {
-    return `${me.tracksUsed} of ${me.tracksAllowed} tracks used this month.${me.monthResetsAt ? ` New tracks on ${longDate(me.monthResetsAt)}.` : ''}`;
+    return T('{used} of {allowed} tracks used this month.', { used: me.tracksUsed, allowed: me.tracksAllowed ?? 0 })
+      + (me.monthResetsAt ? ' ' + T('New tracks on {date}.', { date: longDate(me.monthResetsAt) }) : '');
   }
-  return `${me.tracksUsed} of ${me.tracksAllowed} free ${me.tracksAllowed === 1 ? 'track' : 'tracks'} used.`;
+  return me.tracksAllowed === 1 ? T('{used} of 1 free track used.', { used: me.tracksUsed })
+    : T('{used} of {allowed} free tracks used.', { used: me.tracksUsed, allowed: me.tracksAllowed ?? 0 });
 }
 
 export function planText(me: Me): string {
-  if (me.plan === 'admin') return 'Admin account: unlimited scans, every section unlocked.';
-  if (me.plan === 'pro') return 'You’re on Pro: three tracks a month, reports that keep updating, teaser videos and the trivia spot.';
-  return 'You’re on Free: one track. Buy a release report for another track, or go Pro for three a month that keep updating.';
+  if (me.plan === 'admin') return T('Admin account: unlimited scans, every section unlocked.');
+  if (me.plan === 'pro') return T('You’re on Pro: three tracks a month, reports that keep updating, teaser videos and the trivia spot.');
+  return T('You’re on Free: one track. Buy a release report for another track, or go Pro for three a month that keep updating.');
 }
 
 const SCAN_ERRORS: Record<string, string> = {
@@ -64,8 +69,8 @@ const SCAN_ERRORS: Record<string, string> = {
   bad_scans: 'Pick between 2 and 5 different scans.',
   not_ready: 'One of these scans isn’t finished yet. Try again when it is.',
 };
-export function scanErrorText(code: string | undefined, fallback = SCAN_ERRORS.internal): string {
-  return (code && SCAN_ERRORS[code]) || fallback;
+export function scanErrorText(code: string | undefined, fallback?: string): string {
+  return T((code && SCAN_ERRORS[code]) || fallback || SCAN_ERRORS.internal);
 }
 
 /** The upload rules of the API: extension, then a content type it accepts for it (the browser's, else the usual one). */
@@ -79,16 +84,16 @@ export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export function checkUploadFile(name: string, type: string, size: number): { ok: true; contentType: string } | { ok: false; error: string } {
   const ext = name.toLowerCase().split('.').pop() ?? '';
   const rule = AUDIO[ext];
-  if (!rule) return { ok: false, error: 'Upload an MP3, WAV, FLAC or M4A file.' };
-  if (size > MAX_UPLOAD_BYTES) return { ok: false, error: 'The file is over 50 MB. Export it as MP3 or a shorter WAV.' };
-  if (size === 0) return { ok: false, error: 'That file is empty.' };
+  if (!rule) return { ok: false, error: T('Upload an MP3, WAV, FLAC or M4A file.') };
+  if (size > MAX_UPLOAD_BYTES) return { ok: false, error: T('The file is over 50 MB. Export it as MP3 or a shorter WAV.') };
+  if (size === 0) return { ok: false, error: T('That file is empty.') };
   return { ok: true, contentType: rule.types.includes(type) ? type : rule.canonical };
 }
 /** The duration rule, when the browser can read it: 15 s to 10 min. */
 export function durationError(sec: number): string | null {
   if (!Number.isFinite(sec) || sec <= 0) return null;
-  if (sec > 600) return 'The track is longer than 10 minutes. Upload a shorter file.';
-  if (sec < 15) return 'The track is shorter than 15 seconds.';
+  if (sec > 600) return T('The track is longer than 10 minutes. Upload a shorter file.');
+  if (sec < 15) return T('The track is shorter than 15 seconds.');
   return null;
 }
 

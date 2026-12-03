@@ -175,19 +175,6 @@ Object.assign(SAMPLE, {
     ] },
 });
 
-// Pricing (owner, 2026-12-02). No reference ("was") prices anywhere — EU Omnibus.
-const PRICING = {
-  founding: 100,
-  tiers: [
-    { id: 'free', name: 'Free', price: '€0', per: '1 track', cta: 'Join early access', start: 'Start free',
-      items: ['Sound profile', 'Market position summary', 'Shareable sound card, with MusicDude branding'] },
-    { id: 'release', name: 'Release report', price: '€12', per: 'per track, one-off', cta: 'Join early access — launch pricing locked', start: 'Get a release report',
-      items: ['The full report for one track', 'Hook finder, single picker, playlists, pitch and release plan', 'No ongoing updates'] },
-    { id: 'pro', name: 'Pro', price: '€8', per: 'a month', yearly: '€69 a year, about 2 months free', cta: 'Join early access — launch pricing locked', start: 'Go Pro', launch: true,
-      items: ['3 tracks a month, full report for each', 'Market watch: your reports keep updating', 'Teaser videos from your hook', '“Featured new artist” spot in MusicDude trivia', 'Extra tracks at €3 each'] },
-  ],
-};
-
 // Public live counters — in production fetched once a day from GET /public/artists/stats.
 // Cumulative totals only (they can only grow). Real values, 2026-12-03; real accounts only (no testers).
 const stats = {

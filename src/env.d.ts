@@ -9,5 +9,8 @@ interface Env {
 }
 
 declare namespace App {
-  interface Locals extends Runtime {}
+  interface Locals extends Runtime {
+    /** artists.somedudes.xyz: the page's language, from the URL prefix (src/middleware.ts). */
+    lang?: import('./i18n/artists').Lang;
+  }
 }

@@ -1,0 +1,11 @@
+---
+// Ambassadors: people who post about MusicDude (the app) to their followers get Pro free.
+import { translator, type Lang } from '../i18n/artists';
+interface Props { lang: Lang }
+const t = translator(Astro.props.lang);
+---
+<div style="display:grid;gap:12px;max-width:44rem">
+  <h3>{t('Ambassadors get Pro free, for life')}</h3>
+  <p class="slate">{t('Post about MusicDude to your followers and we’ll give you Pro for free: the same 3 tracks a month.')}</p>
+  <p class="micro">{t('Your post must be labelled as a paid partnership or #ad, because you get something in return. We approve every Ambassador by hand and may say no. “For life” means for as long as we run MusicDude for Artists. 18+ only.')}</p>
+</div>
