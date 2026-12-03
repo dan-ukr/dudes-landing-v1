@@ -700,32 +700,122 @@
   }
 
   /* ── Grows with our listeners ── */
-  function fan() {
-    const f = orSample('fan'), lead = t('Not a made-up persona: what the people who keep your sound have in common.');
-    const noAge = `<p class="micro">${t('We don’t collect age or gender, so we don’t guess them.')}</p>`;
-    if (!f.country) return sec('sec-fan', t('Meet your future fan'), lead, t('France, Italy and Spain.'), `${thin(t('any of our three countries'))}${noAge}`, paid('fan'));
+  // The future fan (listener-brief.md): 1 their world (Deezer related artists), 2 the playlist contexts the sound lives
+  // in, 3 the scene, all from public data; 4 listener types and 5 our own listeners, shown only with MIN people (*).
+  const CTX = { late_night: t('late night'), study: t('study'), workout: t('workout'), road_trip: t('road trip'), chill: t('chill'), party: t('party'),
+    rainy_day: t('rainy day'), summer: t('summer'), sad: t('sad songs'), love: t('love songs'), morning: t('morning'), sleep: t('sleep') };
+  const CTX_HINT = { late_night: t('in the late evening, after 9 pm.'), study: t('on weekday afternoons, when people settle in to work.'),
+    workout: t('early in the morning or right after work.'), road_trip: t('on Friday afternoons, before the weekend’s trips.'),
+    chill: t('on Sunday afternoons and quiet evenings.'), party: t('on Friday and Saturday evenings.'), rainy_day: t('on grey, rainy days.'),
+    summer: t('from late spring into summer.'), sad: t('late in the evening, when people turn inward.'),
+    love: t('in the evening; Valentine’s week is your moment.'), morning: t('early, between 7 and 9 am.'), sleep: t('late in the evening, before bedtime.') };
+  const SCENE = { italian: tags => t('Italian {tags}', { tags }), french: tags => t('French {tags}', { tags }), spanish: tags => t('Spanish {tags}', { tags }),
+    latin: tags => t('Latin {tags}', { tags }), portuguese: tags => t('Portuguese-language {tags}', { tags }), brazilian: tags => t('Brazilian {tags}', { tags }),
+    german: tags => t('German-language {tags}', { tags }), american: tags => t('American {tags}', { tags }), english: tags => t('English-language {tags}', { tags }) };
+  // The app's listening traits (apps/mobile/src/onboarding/listenerType.ts), same words.
+  const TYPE_NAME = {
+    devoted: { now: t('Loyal to the new'), traveller: t('Loyal across the decades'), rooted: t('Loyal to one era'), none: t('A loyal ear') },
+    open: { now: t('Curious about the new'), traveller: t('Curious across the decades'), rooted: t('Curious within one era'), none: t('A curious ear') },
+    restless: { now: t('Hungry for the new'), traveller: t('Wandering the decades'), rooted: t('Wandering one era'), none: t('A restless ear') },
+  };
+  const andList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${t('and')} ${xs[xs.length - 1]}`;
+  function fanWorld(W, ex) {
+    if (!W || !W.artists || !W.artists.length) return '';
+    const names = W.artists.map(([a]) => esc(a));
+    return `<div class="fpart"><h4>${t('Their listener’s world')}${ex}</h4>
+      <p class="fbig">${t('People who like your sound also listen to {artists}.', { artists: names.slice(0, 5).join(', ') })}</p>
+      ${W.links && W.links.length ? `<ul class="rows">${W.links.map(([seed, ns]) => `<li><span class="grow"><span class="t1">${esc(seed)}</span> <span class="t2">${t('sits next to {artists}', { artists: ns.map(esc).join(', ') })}</span></span></li>`).join('')}</ul>` : ''}
+      <div class="fig"><dt>${t('Ad interests')}</dt><dd style="font:400 1rem/1.6 var(--body)">${names.join(', ')}</dd><small>${t('Use these names as interests when you target ads.')}</small></div>
+      <p class="micro">${t('From Deezer’s related artists of the {n} artists closest to your sound.', { n: W.seeds })}</p></div>`;
+  }
+  function fanContexts(C, ex) {
+    if (!C || !C.split || !C.split.length) return '';
+    const max = C.split[0][1], name = k => CTX[k] || k;
+    return `<div class="fpart"><h4>${t('When and where they listen')}${ex}</h4>
+      <p class="fbig">${t('Your kind of sound lives in {contexts} playlists.', { contexts: esc(andList(C.split.slice(0, 2).map(([k]) => name(k)))) })}</p>
+      <div class="bars">${C.split.map(([k, n]) => bar(name(k).charAt(0).toUpperCase() + name(k).slice(1), n / max * 100, String(n))).join('')}</div>
+      ${CTX_HINT[C.split[0][0]] ? `<p>${t('Post when people are in that mood:')} ${CTX_HINT[C.split[0][0]]}</p>` : ''}
+      <p class="micro">${t('How many public Deezer playlists of each kind carry tracks like yours, from {n} we checked.', { n: fmt(C.checked) })}</p></div>`;
+  }
+  function fanScene(sc, ex) {
+    if (!sc || !sc.tags || !sc.tags.length) return '';
+    const tags = sc.tags.map(esc).join(' / '), scene = SCENE[sc.kind] ? SCENE[sc.kind](tags) : tags, era = sc.era ? esc(tx(sc.era)) : '';
+    const label = !era ? scene : sc.near ? t('{scene}, close to the {era} {tag} sound', { scene, era, tag: esc(sc.near) }) : t('{scene}, close to the sound of the {era}', { scene, era });
+    return `<div class="fpart"><h4>${t('Their scene')}${ex}</h4><p class="fbig">${label}</p>
+      <p class="micro">${t('From the genre tags, lyric languages and years of your 300 closest sound-alikes.')}</p></div>`;
+  }
+  function fanTypes(T) {
+    if (!T) return '';
+    const body = T.split && T.split.length
+      ? `<div class="bars">${T.split.map(([l, tm, n]) => bar(TYPE_NAME[l] ? TYPE_NAME[l][tm || 'none'] : l, n / T.people * 100, Math.round(n / T.people * 100) + '%', 2)).join('')}</div>`
+      : `<div class="thin"><strong>${t('Not enough listeners yet.')}</strong> ${t('{n} MusicDude listeners keep your sound so far; we show their types once there are at least {min}.', { n: T.people, min: MIN })}</div>`;
+    return `<div class="fpart"><h4>${t('Listener types')}*</h4>${body}<p class="micro">${t('The listening trait MusicDude gives each library, for the {n} people whose libraries keep your sound.', { n: T.people })}</p></div>`;
+  }
+  function fanOurs(f) {
+    const head = `<h4>${t('Our listeners')}*</h4>`;
+    if (!f.country) return `<div class="fpart">${head}${thin(t('any of our three countries'))}</div>`;
     const also = f.alsoPlays.map(esc), country = esc(tx(f.country));
-    return sec('sec-fan', t('Meet your future fan'), lead, f.peaks ? t('{n} people in {country}; listening times from {m} people.', { n: f.segment, country, m: f.peaksFrom ?? 24 }) : t('{n} people in {country}.', { n: f.segment, country }),
-      `<p style="font:700 clamp(1.5rem,2.6vw,2rem)/1.3 var(--display);letter-spacing:-.02em;max-width:36rem">${t('Lives in {country}.', { country })}${also.length ? ' ' + t('Already keeps {artists} in the same library.', { artists: also.slice(0, 3).join(', ') }) : ''}${f.hears.length ? ' ' + t('Hears this sound as {moods}.', { moods: f.hears.map(h => esc(tx(h))).join(' ' + t('and') + ' ') }) : ''}</p>
+    return `<div class="fpart">${head}<p class="fbig">${t('Lives in {country}.', { country })}${also.length ? ' ' + t('Already keeps {artists} in the same library.', { artists: also.slice(0, 3).join(', ') }) : ''}${f.hears.length ? ' ' + t('Hears this sound as {moods}.', { moods: f.hears.map(h => esc(tx(h))).join(' ' + t('and') + ' ') }) : ''}</p>
        <dl class="figs"><div class="fig"><dt>${t('Listens most')}</dt>${f.peaks ? `<dd style="font-size:1.25rem">${t('Weekdays {time}', { time: esc(hours(f.peaks.weekday)) })}</dd><small>${t('weekends around {time}', { time: esc(hours(f.peaks.weekend)) })}</small>` : `<dd style="font-size:1.25rem">–</dd><small>${t('not enough plays yet')}</small>`}</div>
          ${also[3] ? `<div class="fig"><dt>${t('Also plays')}</dt><dd style="font-size:1.25rem">${also[3]}</dd><small>${t('and the three above')}</small></div>` : ''}
          <div class="fig"><dt>${t('Keeps your sound')}</dt><dd class="num" style="font-size:1.25rem">${f.keeps}%</dd><small>${t('of people in {country} with libraries here', { country })}</small></div></dl>
-       ${noAge}`, paid('fan'));
+       <p class="micro">${f.peaks ? t('{n} people in {country}; listening times from {m} people.', { n: f.segment, country, m: f.peaksFrom ?? 24 }) : t('{n} people in {country}.', { n: f.segment, country })}</p></div>`;
+  }
+  function fan() {
+    const f = orSample('fan'), ex = real ? '' : ' ' + ph();
+    // Free: a one-line taste of the listener's world (the API's fan.taste), the rest locked.
+    const taste = lockOf('fan') && S.fan.taste && S.fan.taste.length
+      ? `<div class="taste">${t('People who like your sound also listen to {artists}…', { artists: S.fan.taste.slice(0, 3).map(esc).join(', ') })}</div>` : '';
+    return sec('sec-fan', t('Meet your future fan'), t('Not a made-up persona: what people who like your sound also play, where they listen, and the scene you belong to.'),
+      t('Deezer public data and MusicDude listeners in France, Italy and Spain.'),
+      `${fanWorld(f.world, ex)}${fanContexts(f.contexts, ex)}${fanScene(f.scene, ex)}${fanTypes(f.types)}${fanOurs(f)}
+       <p class="micro">* ${t('Based on MusicDude listeners — confidence grows with our user base.')} ${t('We don’t collect age or gender, so we don’t guess them.')}</p>`, paid('fan'), taste);
+  }
+  // A heat cell's colour: its plays over the busiest hour's. The colour key under the grid draws the same scale.
+  const heatColor = v => v < .02 ? '#111722' : `rgba(89,199,255,${(.08 + v * .85).toFixed(2)})`;
+  const DAY_NAMES = () => [t('Mon'), t('Tue'), t('Wed'), t('Thu'), t('Fri'), t('Sat'), t('Sun')];
+  /* The busiest one or two 2-hour windows, with the days that share them: "weekdays 10–12 and Thu/Sat 18–20". */
+  function busiest(vals) {
+    const days = DAY_NAMES(), two = (d, h) => vals[d * 24 + h] + vals[d * 24 + h + 1], used = new Set();
+    const free = (d, h) => !used.has(d * 24 + h) && !used.has(d * 24 + h + 1);
+    const found = [];
+    for (let k = 0; k < 2; k++) {
+      let best = null;
+      for (let d = 0; d < 7; d++) for (let h = 0; h < 23; h++) if (free(d, h) && (!best || two(d, h) > two(best[0], best[1]))) best = [d, h];
+      if (!best || !two(best[0], best[1]) || (found.length && two(best[0], best[1]) < found[0][2] * .5)) break;
+      const [, h] = best, top = two(best[0], h), ds = [0, 1, 2, 3, 4, 5, 6].filter(d => free(d, h) && two(d, h) >= top * .75);
+      // Keep the next window apart: the hour before and after are taken too.
+      ds.forEach(d => { for (let x = h - 1; x <= h + 2; x++) if (x >= 0 && x < 24) used.add(d * 24 + x); });
+      found.push([ds, h, top]);
+    }
+    const dayWord = ds => ds.length === 7 ? t('every day') : ds.join() === '0,1,2,3,4' ? t('weekdays') : ds.join() === '5,6' ? t('weekends') : ds.map(d => days[d]).join('/');
+    return found.map(([ds, h]) => `${dayWord(ds)} ${h}–${h + 2}`);
   }
   function heatGrid(vals) {
-    const max = Math.max(...vals), days = [t('Mon'), t('Tue'), t('Wed'), t('Thu'), t('Fri'), t('Sat'), t('Sun')];
+    const max = Math.max(...vals), total = vals.reduce((a, b) => a + b, 0), days = DAY_NAMES();
     let h = '<div class="lbl"></div>' + Array.from({ length: 24 }, (_, i) => `<div class="hr">${i % 6 === 0 ? i : ''}</div>`).join('');
-    days.forEach((d, di) => { h += `<div class="lbl">${d}</div>`; for (let hr = 0; hr < 24; hr++) { const v = vals[di * 24 + hr] / max; h += `<div title="${d} ${hr}:00" style="background:${v < .02 ? '#111722' : `rgba(89,199,255,${(.08 + v * .85).toFixed(2)})`}"></div>`; } });
-    return `<div class="heat" role="img" aria-label="${t('Listening by weekday and hour')}">${h}</div>`;
+    days.forEach((d, di) => {
+      h += `<div class="lbl">${d}</div>`;
+      for (let hr = 0; hr < 24; hr++) {
+        const n = vals[di * 24 + hr], tip = `${d} ${hr}:00–${hr + 1}:00 · ${t('{n} plays ({pct}%)', { n: fmt(n), pct: total ? nf(n / total * 100, 1) : 0 })}`;
+        h += `<div data-tip="${esc(tip)}" aria-label="${esc(tip)}" role="img" tabindex="${di + hr ? -1 : 0}" style="background:${heatColor(max ? n / max : 0)}"></div>`;
+      }
+    });
+    const when = total ? busiest(vals) : [];
+    return `${when.length ? `<p style="margin-bottom:12px">${t('Busiest: {when}.', { when: esc(andList(when)) })}</p>` : ''}
+      <div class="heat" role="group" aria-label="${t('Listening by weekday and hour. Arrow keys move between hours and days.')}">${h}<div class="tip" hidden></div></div>
+      <div class="heatkey"><span>${t('fewer plays')}</span><i style="background:linear-gradient(90deg,${heatColor(.02)},${heatColor(.5)},${heatColor(1)})"></i><span>${t('more plays')}</span></div>
+      <p class="micro" style="margin-top:6px">${t('Colour: plays in that hour compared with the busiest hour. Hover or tap a square for its number.')}</p>`;
   }
   function timesPane(k) {
-    if (k === 'ALL') return `<div class="pane">${heatGrid(orSample('listening').heatLive)}<p class="micro" style="margin-top:12px">${t('All live listening on MusicDude, any music: {people} people, {plays} plays, in each person’s local time. Context until your sound has enough listeners of its own.', { people: B().livePeople, plays: fmt(B().livePlays) })}</p></div>`;
+    if (k === 'ALL') return `<div class="pane">${heatGrid(orSample('listening').heatLive)}<p class="micro" style="margin-top:12px">${t('Everyone on MusicDude, any music, not only your sound: {people} people, {plays} plays, in each person’s local time. Context until your sound has enough listeners of its own.', { people: B().livePeople, plays: fmt(B().livePlays) })}</p></div>`;
     const grid = orSample('listening').countries && orSample('listening').countries[k];
     if (Array.isArray(grid) && grid.length === 168) return `<div class="pane">${heatGrid(grid)}<p class="micro" style="margin-top:12px">${t('Plays of tracks that sound like yours by people in {country}, in their local time.', { country: CNAME[k] })}</p></div>`;
     return thin(CNAME[k], t('{n} people across all countries have played sound-alike tracks so far.', { n: orSample('listening').soundAlikePeople }));
   }
   function listening() {
-    return sec('sec-times', t('When people listen to this kind of music'), t('Real plays of tracks like yours, by hour and weekday.'), t('{n} people so far.', { n: orSample('listening').soundAlikePeople }),
+    return sec('sec-times', t('When people listen to this kind of music'), t('Real plays of tracks like yours, by hour and weekday.'),
+      t('Your sound: {n} people have played tracks like yours so far. “All live listening” shows everyone on MusicDude.', { n: orSample('listening').soundAlikePeople }),
       `${tabs('times', [...CC.map(c => [c, CNAME[c]]), ['ALL', t('All live listening')]], 'FR')}<div data-pane="times">${timesPane('FR')}</div>`, paid('listening'));
   }
   function moods() {
@@ -833,6 +923,22 @@
         const pane = tb.closest('.rs').querySelector(`[data-pane="${tb.dataset.tabs}"]`);
         pane.innerHTML = panes[tb.dataset.tabs](b.dataset.k);
       });
+    });
+    // Heatmap cells: the number on hover, focus or tap; arrow keys move between hours (left/right) and days (up/down).
+    const showTip = c => {
+      const g = c.closest('.heat'), tip = g && g.querySelector('.tip'); if (!tip) return;
+      tip.textContent = c.dataset.tip; tip.hidden = false;
+      const x = c.offsetLeft + c.offsetWidth / 2, w = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(g.clientWidth - w, x - w / 2)) + 'px'; tip.style.top = (c.offsetTop - tip.offsetHeight - 6) + 'px';
+    };
+    const cellOf = e => e.target.closest && e.target.closest('.heat [data-tip]');
+    ['mouseover', 'focusin', 'click'].forEach(ev => el.addEventListener(ev, e => { const c = cellOf(e); if (c) showTip(c); }));
+    el.addEventListener('mouseout', e => { const g = e.target.closest && e.target.closest('.heat'); if (g && !g.contains(e.relatedTarget) && !g.contains(document.activeElement)) g.querySelector('.tip').hidden = true; });
+    el.addEventListener('focusout', e => { const g = e.target.closest && e.target.closest('.heat'); if (g && !g.contains(e.relatedTarget)) g.querySelector('.tip').hidden = true; });
+    el.addEventListener('keydown', e => {
+      const c = cellOf(e), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -24, ArrowDown: 24 }[e.key]; if (!c || !step) return;
+      const cells = [...c.closest('.heat').querySelectorAll('[data-tip]')], next = cells[cells.indexOf(c) + step]; if (!next) return;
+      e.preventDefault(); c.tabIndex = -1; next.tabIndex = 0; next.focus();
     });
     addEventListener('resize', () => el.querySelectorAll('[data-tabs],[data-toptabs]').forEach(placeInk));
     document.fonts && document.fonts.ready.then(() => el.querySelectorAll('[data-tabs],[data-toptabs]').forEach(placeInk));

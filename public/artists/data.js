@@ -162,7 +162,13 @@ Object.assign(SAMPLE, {
   // Meet your future fan — real aggregates only (no age/gender: we don't collect it)
   fan: { real: true, country: 'France', segment: 34, alsoPlays: ['Sabrina Carpenter', 'Taylor Swift', 'Angèle', 'Zara Larsson'],
     hears: ['euphoric', 'energetic'], keeps: 85, // % of FR listeners in this sound with at least one sound-alike
-    peaks: { weekday: '2–7 pm', weekend: '11 am and 6 pm' }, peaksFrom: 24 },
+    peaks: { weekday: '2–7 pm', weekend: '11 am and 6 pm' }, peaksFrom: 24,
+    // Illustrative (marked as examples on the page): the parts from Deezer's public data and the listener types.
+    world: { artists: [['The Pirouettes', 2], ['Francesca Michielin', 1], ['BARON.E', 1], ['Marco Mengoni', 1], ['Aluna', 1], ["it's murph", 1]],
+      links: [['Alice et Moi', ['The Pirouettes', 'BARON.E']], ['Annalisa', ['Marco Mengoni', 'Francesca Michielin']], ['Disco Lines', ["it's murph", 'Aluna', 'The Pirouettes']]], seeds: 8 },
+    contexts: { split: [['summer', 9, 70], ['party', 7, 125], ['workout', 6, 140], ['road_trip', 6, 49], ['chill', 5, 25]], from: 56, checked: 188 },
+    scene: { kind: null, tags: ['pop', 'electropop'], era: '2020s', near: 'dance-pop' },
+    types: { people: 34, split: [['devoted', 'now', 14], ['open', 'now', 8], ['open', 'traveller', 6], ['restless', 'now', 4], ['devoted', 'rooted', 2]] } },
 
   // Sound card lines — 'Sounds like' picked by hand for the sample; strongest market = the highest fit
   card: { soundsLike: ['Annalisa', 'Alice et Moi'], strongest: { cc: 'FR', index: 2.02 } },
