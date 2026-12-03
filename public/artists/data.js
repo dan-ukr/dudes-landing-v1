@@ -144,7 +144,9 @@ Object.assign(SAMPLE, {
   durationSec: 172, // real (catalogue)
 
   // Hook finder — placeholder timestamps; a link gives the 30-s preview, an upload the full track
-  hook: { real: false, start: 72, end: 91, alt: [[38, 55], [128, 146]], why: 'The chorus lift: the fullest, brightest 19 seconds, and the part most unlike the rest of its sound neighbourhood.' },
+  hook: { real: false, start: 72, end: 91, alt: [[38, 55], [128, 146]], why: 'The chorus lift: the fullest, brightest 19 seconds, and the part most unlike the rest of its sound neighbourhood.',
+    // "Why this part", in the shape the API sends (illustrative on the sample)
+    reasons: [{ kind: 'lift', db: 6.2, at: 72 }, { kind: 'repeats', count: 3 }, { kind: 'brightest', pct: 94 }] },
 
   // Sound like your idols? — closeness, brightness and tempo are real; the "what differs" wording is derived from them
   idols: { real: true, refs: [

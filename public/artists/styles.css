@@ -176,6 +176,19 @@ table.cmp td:first-child { padding-left: 12px; }
 .hp [data-hp-reset][aria-hidden="true"] { visibility: hidden; }
 .hp button:disabled { opacity: .4; cursor: default; }
 .hp-pv { display: grid; gap: 8px; justify-items: start; }
+/* Why this part (report.js): measured reasons beside the catalogue previews that sound closest; dims while a dragged
+   window is being measured. */
+.hw { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--hair); }
+.hw h4 { font-size: 1.0625rem; margin-bottom: 10px; }
+.hw > div > .micro { margin: 0 0 10px; }
+.hw-why { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.hw-why b { color: var(--you); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hw-meta { display: block; margin-top: 2px; }
+.hw [data-hw-why], .hw [data-hw-list] { transition: opacity .2s; }
+.hw.busy [data-hw-why], .hw.busy [data-hw-list] { opacity: .45; }
+.hw [data-hw-status]:empty { display: none; }
+.hw-tease { margin: 0; font-size: .875rem; color: var(--slate); }
+@media (max-width: 720px) { .hw { grid-template-columns: 1fr; } }
 
 /* Release plan timeline (a real sequence, so it is numbered) */
 .timeline { list-style: none; margin: 0; padding: 0; counter-reset: wk; }

@@ -127,6 +127,18 @@ export function start() {
       d.done((d.kind === 'preview' ? h?.preview?.url : h?.audioUrl) ?? null);
     } catch { d.done(null); }
   });
+  // The hook finder's "Why this part" (report.js fires 'md-hook-matches' with the chosen window): measured reasons and
+  // the closest catalogue previews, with the top-artists switch as shown. done(null, code) on an error.
+  document.addEventListener('md-hook-matches', async e => {
+    const d = (e as CustomEvent<{ start: number; end: number; done: (res: unknown, code?: string) => void }>).detail;
+    const id = current?.id;
+    if (!id) return d.done(null);
+    try {
+      d.done(await api.request(`/artists/scans/${encodeURIComponent(id)}/hook-matches`, {
+        method: 'POST', body: { start: d.start, end: d.end, ...(settings?.topArtists ? { topArtists: settings.topArtists } : {}) },
+      }));
+    } catch (x) { d.done(null, (x as { code?: string }).code); }
+  });
   async function saveSettings(patch: Partial<Settings>) {
     settings = await api.request<Settings>('/artists/me/settings', { method: 'PUT', body: patch });
     return settings;

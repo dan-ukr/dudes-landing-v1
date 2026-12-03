@@ -285,6 +285,7 @@
     const c0 = chosen();
     let win = c0 && c0.key === key ? [c0.start, c0.end] : [...sug], audio = null, pos = 0, lastCT = 0, lastT = 0, raf = 0, hookMode = false, want = false, refreshedAt = 0, ww = wave.clientWidth, shownSec = -1;
     let pending = null; // a seek made before the audio knows its length: applied on loadedmetadata
+    let firstPaint = true; // "Why this part" asks for the opening window at once, for later drags after a pause
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     function paintWin() {
       const [s, e] = win;
@@ -299,6 +300,7 @@
       reset.setAttribute('aria-hidden', same); reset.tabIndex = same ? -1 : 0;
       hookWin = same ? null : { key, start: s, end: e };
       teaserWindow(s, e);
+      whyWindow(s, e, firstPaint); firstPaint = false;
     }
     // An edge, dragged (snap: within a second of the suggested edge it sticks there) or moved with the arrow keys.
     function edge(which, x, snap) {
@@ -390,6 +392,79 @@
     if (big) big.textContent = mmssR(s);
     if (note) note.textContent = t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(e - s) });
   }
+  /* ── Why this part (an upload's hook finder): facts measured on the song for the chosen window (ML
+   * artist_audio.window_reasons), and the catalogue tracks whose 30-s store previews sound closest to it
+   * (POST /artists/scans/:id/hook-matches, asked through the dashboard's 'md-hook-matches' event). A drag asks
+   * again after a pause; one request at a time, answers kept per window. */
+  function reasonText(r) {
+    if (r.kind === 'lift') return t('Energy jumps <b>+{db} dB</b> at {at}, against the 8 seconds before it.', { db: nf(r.db, 1), at: mmssR(r.at) });
+    if (r.kind === 'repeats') return t('This part plays <b>{n} times</b> in the song.', { n: r.count });
+    if (r.kind === 'loudest') return t('Louder than <b>{pct}%</b> of the song’s other stretches this long.', { pct: r.pct });
+    if (r.kind === 'brightest') return t('Brighter than <b>{pct}%</b> of the song’s other stretches this long.', { pct: r.pct });
+    if (r.kind === 'section') return t('Starts where a new section of the song begins, at {at}.', { at: mmssR(r.at) });
+    return '';
+  }
+  const reasonsHtml = rs => !rs ? `<p class="slate">${t('Measuring this part…')}</p>`
+    : rs.length ? `<ul class="hw-why">${rs.map(r => `<li>${reasonText(r)}</li>`).join('')}</ul>`
+    : `<p class="slate">${t('By our measures, nothing in this part stands out from the rest of the song.')}</p>`;
+  const compact = n => n.toLocaleString(LOC, { notation: 'compact', maximumFractionDigits: 1 });
+  function matchesHtml(res) {
+    if (!res.matches.length) return `<p class="slate">${t('No catalogue preview sounds close to this part.')}</p>`;
+    const min = res.minPeople || MIN;
+    return `<ul class="rows">${res.matches.map(m => {
+      const meta = [
+        m.fans !== null ? t('{n} Deezer fans', { n: compact(m.fans) }) : null,
+        m.artistListeners !== null ? t('{n} MusicDude listeners have the artist', { n: m.artistListeners }) : t('Fewer than {min} MusicDude listeners have the artist', { min }),
+        m.trackListeners !== null ? t('{n} have this track', { n: m.trackListeners }) : null,
+      ].filter(Boolean).join(' · ');
+      return `<li><span class="grow"><span class="t1">${esc(m.artist)}</span> <span class="t2">${esc(m.title)}</span><span class="micro hw-meta">${meta}</span></span><span class="end">${t('{pct}% alike', { pct: Math.round(m.sim * 100) })}</span></li>`;
+    }).join('')}</ul>${res.hiddenTop ? `<p class="micro">${t(res.hiddenTop === 1 ? '1 top artist hidden (your “No top artists” choice).' : '{n} top artists hidden (your “No top artists” choice).', { n: res.hiddenTop })}</p>` : ''}`;
+  }
+  function whyHtml(reasons, list, live) {
+    return `<div class="hw"${live ? ' data-hw' : ''}>
+      <div><h4>${t('Why this part')}${live ? '' : ' ' + ph()}</h4><div data-hw-why>${reasonsHtml(reasons)}</div></div>
+      <div><h4>${t('Sounds like these hooks')}${live ? '' : ' ' + ph()}</h4><p class="micro">${t('Catalogue tracks whose 30-second store previews sound closest to this part. Stores often pick the chorus for the preview, but a preview is not a measured hook.')}</p>
+        <p class="micro" data-hw-status aria-live="polite"></p><div data-hw-list>${list}</div></div></div>`;
+  }
+  const HW_ERR = { window_limit: t('That’s enough windows for today. Try again tomorrow.'), file_deleted: AUDIO_LOST.file_deleted };
+  const hwCache = new Map();
+  let hwWant = null, hwBusy = false, hwTimer = 0;
+  function whyWindow(s, e, now) {
+    const box = real && document.querySelector('[data-hw]');
+    if (!box) return;
+    const half = x => Math.round(x * 2) / 2, ws = half(s), we = half(e);
+    const key = `${hookKey}|${(S.topArtists && S.topArtists.mode) || ''}|${ws}|${we}`;
+    if (hwWant && hwWant.key === key) return;
+    hwWant = { key, s: ws, e: we };
+    clearTimeout(hwTimer);
+    if (hwCache.has(key)) return showWhy(hwCache.get(key));
+    box.classList.add('busy');
+    box.querySelector('[data-hw-status]').textContent = t('Listening to {a}–{b}…', { a: mmssR(ws), b: mmssR(we) });
+    hwTimer = setTimeout(sendWhy, now ? 0 : 700);
+  }
+  function sendWhy() {
+    if (hwBusy || !hwWant) return; // the answer in flight sends the latest window after it
+    const w = hwWant;
+    hwBusy = true;
+    document.dispatchEvent(new CustomEvent('md-hook-matches', { detail: { start: w.s, end: w.e, done: (res, code) => {
+      hwBusy = false;
+      if (res) hwCache.set(w.key, res);
+      if (!hwWant) return;
+      if (hwWant.key === w.key) showWhy(res || { error: code || 'unavailable' });
+      else if (hwCache.has(hwWant.key)) showWhy(hwCache.get(hwWant.key));
+      else sendWhy();
+    } } }));
+  }
+  function showWhy(res) {
+    const box = document.querySelector('[data-hw]');
+    if (!box) return;
+    box.classList.remove('busy');
+    const status = box.querySelector('[data-hw-status]');
+    if (res.error) { status.textContent = HW_ERR[res.error] || t('We couldn’t listen to this part just now. Move the window or try again in a minute.'); return; }
+    status.textContent = '';
+    box.querySelector('[data-hw-why]').innerHTML = reasonsHtml(res.reasons);
+    box.querySelector('[data-hw-list]').innerHTML = matchesHtml(res);
+  }
   // A link scan's locked hook: its 30-s preview, labelled as the preview (it isn't the hook).
   function previewHtml(pv) {
     return `<div class="hp-pv" data-pv data-src="${esc(pv.url)}"><button class="btn sm line" type="button" data-pv-play aria-pressed="false">${ICONS}${t('Play the 30-s preview')}</button>
@@ -416,7 +491,7 @@
     });
   }
   function hook() {
-    hookKey = null;
+    hookKey = null; hwWant = null;
     if (real && S.hook && S.hook.real && S.hook.waveform) {
       const h = S.hook, D = h.durationSec || S.durationSec;
       hookKey = winKey(D, h);
@@ -424,7 +499,8 @@
       return sec('sec-hook', t('Hook finder'), t('The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.'), t('From your uploaded file, the whole song.'),
         `<div><div class="stamp">${mmssR(w.start)}–${mmssR(w.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${t('The part that scores highest: loud, full, and the one that comes back most in the song.')}</p></div>
          ${playerHtml({ D, start: h.start, end: h.end, svg: hookSvg(h), src: h.audioUrl, note: AUDIO_LOST[h.audioLost] })}
-         <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('<span style="color:#59C7FF">Blue line</span>: the hook score across the song.')}</p>`);
+         <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('<span style="color:#59C7FF">Blue line</span>: the hook score across the song.')}</p>
+         ${whyHtml(w === h ? h.reasons : undefined, '', true)}`);
     }
     const h = orSample('hook');
     // The sample plays a generated demo sound; a real link scan stays locked (it has only the preview: offered beside).
@@ -435,7 +511,9 @@
     return sec('sec-hook', t('Hook finder'), t('The most distinctive 15–30 seconds of your track, ready for TikTok and Reels.'), `${t('A link gives us the 30-second preview; an upload gives the full track.')} ${ph(t('timestamps'))}`,
       `<div><div class="stamp">${mmssR(w.start)}–${mmssR(w.end)}</div><p class="slate" style="margin-top:8px;max-width:36rem">${tx(h.why)}</p></div>
        ${locked ? waveSvg() : playerHtml({ D: sampleD(), start: h.start, end: h.end, svg: waveSvg(), demo: true, note: t('Demo sound, made up for the sample: not a real track.') })}
-       <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('Second choices: {list}.', { list: h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' ' + t('and') + ' ') })}</p>`, locked, pv ? previewHtml(pv) : '');
+       <p class="small slate"><span data-hp-use>${t('Use {a}–{b} for TikTok and Reels.', { a: mmssR(w.start), b: mmssR(w.end) })}</span> ${t('Second choices: {list}.', { list: h.alt.map(([a, b]) => `${mmss(a)}–${mmss(b)}`).join(' ' + t('and') + ' ') })}</p>
+       ${locked ? '' : whyHtml(SAMPLE.hook.reasons, `<ul class="rows">${SAMPLE.market.closest.slice(0, 4).map(([a, ttl, sim]) => `<li><span class="grow"><span class="t1">${esc(a)}</span> <span class="t2">${esc(ttl)}</span></span><span class="end">${t('{pct}% alike', { pct: Math.round(sim * 100) })}</span></li>`).join('')}</ul>`, false)}`, locked,
+      (pv ? previewHtml(pv) : '') + (locked ? `<p class="hw-tease">${locked === 'paid' ? t('A Release report or Pro also shows why this part works, measured on your song, and which catalogue hooks it sounds like.') : t('Upload the file and we also show why this part works, measured on your song, and which catalogue hooks it sounds like.')}</p>` : ''));
   }
   function single() {
     if (real && S.single && S.single.real) return sec('sec-single', t('Which song should be my single?'), t('Pick 2–5 of your scans, links or uploads. We compare them market by market. It uses no tracks.'), t('Pro.'),
