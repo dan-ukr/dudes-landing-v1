@@ -387,10 +387,9 @@
   function teaserWindow(s, e) {
     const ts = document.getElementById('sec-teaser');
     if (!ts || (real && !ts.querySelector('[data-teaser-make]'))) return; // only the teaser this window makes
-    const lead = ts.querySelector('.rs-side > p'), big = ts.querySelector('#teaser .big'), note = ts.querySelector('[data-teaser-note]');
-    if (lead) lead.textContent = t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmssR(s), b: mmssR(e) });
-    if (big) big.textContent = mmssR(s);
-    if (note) note.textContent = t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(e - s) });
+    const lead = ts.querySelector('.rs-side > p');
+    if (lead) lead.textContent = teaserLead('upload', { start: s, end: e });
+    if (tzPlayer) tzPlayer.set(teaserScene());
   }
   /* ── Why this part (an upload's hook finder): facts measured on the song for the chosen window (ML
    * artist_audio.window_reasons), and the catalogue tracks whose 30-s store previews sound closest to it
@@ -553,7 +552,7 @@
        <ol class="timeline">${P.weeks.map(([w, items]) => `<li><b>${esc(tx(w))}</b><ul>${items.map(i => `<li>${esc(tx(i))}</li>`).join('')}</ul></li>`).join('')}</ol>`, paid('plan'));
   }
 
-  /* Vertical frames: the sound card and the teaser. 252 × 448 on screen; the PNG is the same layout × 1080/252.
+  /* Vertical frames: the sound card (the teaser's frame is a canvas, drawn by teaser.js). 252 × 448 on screen; the PNG is the same layout × 1080/252.
    * Top to bottom: title (2 lines max), artist, the sound map (takes the room left), the mood, four rows, the footer.
    * Text lines are broken here with canvas measureText, one element per line, so nothing is clipped by CSS and the
    * PNG (downloadCard) redraws exactly the lines the page shows. */
@@ -623,9 +622,8 @@
   }
   function refitCards(root) {
     cardFonts().then(() => {
-      const card = root.querySelector('#soundcard'), tz = root.querySelector('#teaser');
+      const card = root.querySelector('#soundcard');
       if (card) card.innerHTML = cardInner();
-      if (tz && tz.querySelector('.t')) { tz.querySelector('.a').remove(); tz.querySelector('.t').outerHTML = cardHead(cardLayout()); }
     });
   }
   // The 300 closest sound-alikes around the track, stretched to fill the box on both axes (outliers trimmed).
@@ -652,22 +650,58 @@
       ${L.rows.map(r => `<div class="kv"><span>${esc(r.l)}</span><b>${r.v.map(s => `<span>${esc(s)}</span>`).join('')}</b></div>`).join('')}
       <div class="foot"><img src="${LOGO}" alt=""><span>MusicDude for Artists</span></div>`;
   }
+  /* Teaser video v2 (Pro; owner 2026-12-03): 15 s, 1080 × 1920, drawn by teaser.js (window.MDTeaser): a flight
+   * across the sound map to the track's star, then the cover (the picture box: kept in this browser only), title,
+   * artist, hook (uploads), BPM · mood and brightness. An upload plays its hook window (the one dragged in the hook
+   * finder, else the suggested one); a link scan on Pro plays its 30-s preview. */
+  let tzPlayer = null, tzPic = null, tzKey = null;
+  const teaserKind = () => !real ? null : S.teaser && S.teaser.audioUrl ? 'upload'
+    : lockOf('teaser') === 'upload' && S.hook && S.hook.preview && S.hook.preview.url ? 'link' : null;
+  function teaserScene() {
+    const p = S.profile || {}, tr = S.track || {}, upload = !real || tr.source === 'upload';
+    const w = upload ? chosen() || (S.teaser && S.teaser.audioUrl ? S.teaser : S.hook && typeof S.hook.start === 'number' ? S.hook : null) : null;
+    const m = p.mood ? String(p.mood) : '', ml = tx(m.toLowerCase()), mood = ml !== m.toLowerCase() || EN ? ml : tx(m).toLocaleLowerCase(LOC);
+    return {
+      map: window.MDTeaser ? MDTeaser.mapXY(p) : { x: 0, y: 0 }, title: tx(tr.title || ''), artist: tx(tr.artist || ''),
+      hook: w ? t('hook {a}–{b}', { a: mmssR(w.start), b: mmssR(w.end) }) : null,
+      fact: [p.bpm ? `${p.bpm} BPM` : null, mood || null].filter(Boolean).join(' · ') || null,
+      bright: typeof p.brightnessPct === 'number' ? t('brighter than {pct}% of the tracks we know', { pct: p.brightnessPct }) : null,
+      labels: { calm: t('calm'), energetic: t('energetic'), bright: t('bright'), dark: t('dark') }, pic: tzPic,
+    };
+  }
+  // What the dashboard records (artists-teaser.ts): the audio's kind and start, and the scene.
+  function teaserInput() {
+    const kind = teaserKind();
+    if (!kind) return null;
+    const w = chosen() || S.teaser;
+    return { kind, start: kind === 'upload' ? w.start : 3, scene: teaserScene() };
+  }
+  const teaserLead = (kind, h) => kind === 'link' ? t('A 15-second 9:16 video from your track’s 30-second preview: a flight across the sound map to your track, then your cover and title.')
+    : t('A 15-second 9:16 video from your hook ({a}–{b}): a flight across the sound map to your track, then your cover and title.', { a: mmssR(h.start), b: mmssR(h.end) });
   function teaser(pro) {
-    // A real report says it: { locked: 'pro' } (not on Pro) or { locked: 'upload' } (Pro, but the hook needs the file).
+    // A real report says it: { locked: 'pro' } (not on Pro) or { locked: 'upload' } (Pro, a link scan: its preview, if any).
     const lk = real ? lockOf('teaser') : null;
     if (real) pro = lk !== 'pro';
-    const mine = real && !lk && S.teaser && S.teaser.audioUrl;
-    const h0 = mine ? S.teaser : lk || lockOf('hook') ? SAMPLE.hook : S.hook, h = (mine || !real) && chosen() || h0;
+    const kind = teaserKind(), mine = !!kind;
+    const h0 = kind === 'upload' ? S.teaser : lk || lockOf('hook') ? SAMPLE.hook : S.hook, h = (kind === 'upload' || !real) && chosen() || h0;
     const LOST = { file_deleted: t('We delete uploaded files 30 days after the scan. Upload it again with “Update version” to make a teaser.'),
       unavailable: t('We couldn’t load your file just now. Reload the page in a minute.') };
-    return sec('sec-teaser', t('Teaser video'), t('A 9:16 clip of your hook ({a}–{b}) in your sound card’s look, ready to post.', { a: mmssR(h.start), b: mmssR(h.end) }), t('Pro.'),
-      `<div class="frames"><div class="vframe${pro ? '' : ' locked-frame'}" id="teaser">${cardHead(cardLayout())}${cardMap()}
-         <div class="big" style="font-size:2rem">${mmssR(h.start)}</div><div class="prog"><i></i></div><div class="foot"><img src="${LOGO}" alt="">MusicDude for Artists</div></div>
-       <div class="side-note">${mine ? `<div><button class="btn" data-teaser-make>${t('Make the video')}</button></div><p class="slate" data-teaser-note>${t('We play the hook and record it with this animation, in your browser: it takes as long as the hook ({s} s). Keep this tab open.', { s: Math.round(h.end - h.start) })}</p><p class="micro" data-teaser-status></p>`
+    return sec('sec-teaser', t('Teaser video'), teaserLead(kind, h), t('Pro.'),
+      `<div class="frames"><div class="vframe tz${pro ? '' : ' locked-frame'}" id="teaser"><canvas width="504" height="896" role="img" aria-label="${t('Teaser video preview')}"></canvas></div>
+       <div class="side-note">${mine ? `${window.MDTeaser ? MDTeaser.boxHtml() : ''}<div class="tz-btns"><button class="btn" data-teaser-make>${t('Make the video')}</button><button class="btn line" type="button" data-play>${t('Play preview')}</button></div><p class="slate" data-teaser-note>${t('We play the music and record the video in your browser: it takes 15 seconds. Keep this tab open.')}</p><p class="micro" data-teaser-status></p>`
          : LOST[lk] ? `<p class="slate">${LOST[lk]}</p>`
          : lk === 'upload' ? `<p class="slate">${t('Your teaser is cut from the hook, so it needs the uploaded file.')}</p>`
-         : pro ? `<button class="btn" data-play>${t('Play preview')}</button>` : `<p><b>${t('Teaser videos come with Pro.')}</b></p><p class="slate">${t('You get one for every track you scan, cut to your hook, with your title and sound.')}</p><div><a class="btn" href="#plan">${t('See Pro')}</a></div>`}</div></div>`,
-      lk === 'upload' ? 'upload' : false);
+         : pro ? `<div><button class="btn" data-play>${t('Play preview')}</button></div>` : `<p><b>${t('Teaser videos come with Pro.')}</b></p><p class="slate">${t('A 15-second flight across the sound map to your track, then your cover, title and hook, ready to post.')}</p><div><a class="btn" href="#plan">${t('See Pro')}</a></div>`}</div></div>`,
+      lk === 'upload' && !mine ? 'upload' : false);
+  }
+  function wireTeaser(el) {
+    const cv = el.querySelector('#teaser canvas');
+    if (!cv || !window.MDTeaser) return;
+    tzPlayer = MDTeaser.player(cv);
+    tzPlayer.set(teaserScene());
+    const box = el.querySelector('[data-pic]'), cover = real && S.track && S.track.cover;
+    if (box) MDTeaser.box(box, { key: tzKey, coverUrl: cover || null, audioUrl: teaserKind() === 'upload' ? S.teaser.audioUrl : null, onChange: p => { tzPic = p; tzPlayer.set(teaserScene()); } });
+    else if (cover) MDTeaser.readImage(cover).then(img => { tzPic = { img, cx: .5, cy: .5, zoom: 1 }; tzPlayer.set(teaserScene()); }).catch(() => { });
   }
   function soundCard() {
     return sec('sec-card', t('Your sound card'), t('A vertical card for Stories, Reels and TikTok.'), t('1080 × 1920 PNG. Free, with MusicDude branding.'),
@@ -886,7 +920,7 @@
   function render(el, opts = {}) {
     const R = opts.report;
     audios.forEach(a => a.pause()); audios = [];
-    real = !!R;
+    real = !!R; tzPlayer = tzPic = null; tzKey = opts.key || null;
     S = R || SAMPLE; MAP = (R && R.soundMap) || SOUND_MAP; MIN = (R && R.minPeople) || MIN_PEOPLE;
     if (opts.preview) {
       const rest = [soundsLike, idols, mix, hook, single, playlists, pitch, plan, o => teaser(false), soundCard, watch, fan, listening, moods, trivia]
@@ -951,9 +985,8 @@
     refitCards(el);
     el.querySelectorAll('[data-hp]').forEach(wirePlayer);
     el.querySelectorAll('[data-pv]').forEach(wirePreview);
-    el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => {
-      const f = document.getElementById('teaser'); f.classList.remove('playing'); void f.offsetWidth; f.classList.add('playing');
-    }));
+    wireTeaser(el);
+    el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => tzPlayer && tzPlayer.play()));
   }
 
   /* 1080×1920 PNG of the sound card: the card on the page, redrawn × 1080/252. Every box comes from the page's own
@@ -1030,5 +1063,5 @@
   }
   // The hook window the artist chose on the current report, when it differs from the suggested one (else null).
   const hookWindow = () => { const c = chosen(); return c ? { start: c.start, end: c.end } : null; };
-  window.Report = { render, toast, wirePricing, countUp, soundMap, mapLegend, fmtK, hookWindow };
+  window.Report = { render, toast, wirePricing, countUp, soundMap, mapLegend, fmtK, hookWindow, teaserInput };
 })();

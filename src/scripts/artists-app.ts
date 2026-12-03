@@ -6,10 +6,11 @@ import { T, LOC, u } from '../lib/artistsI18n';
 import { canRedo, scanErrorText, usageText, planText, tracksLeft, checkUploadFile, durationError, buyIntent, type Me, type ScanItem, type Scan, type Settings } from '../lib/artistsApp';
 
 declare const Report: {
-  render(el: HTMLElement, opts: { pro?: boolean; report?: unknown }): void;
+  render(el: HTMLElement, opts: { pro?: boolean; report?: unknown; key?: string }): void;
   toast(msg: string): void;
   wirePricing(root: HTMLElement): void;
   hookWindow(): { start: number; end: number } | null;
+  teaserInput(): { kind: 'upload' | 'link'; start: number; scene: unknown } | null;
 };
 declare function loadStats(onUpdate: () => void): Promise<void>;
 
@@ -28,8 +29,7 @@ type Compare = {
   bestFor: Record<'FR' | 'IT' | 'ES', string | null>;
   recommendation: { scanId: string; cc: string | null; index: number | null; reason: 'best_fit' | 'least_crowded' } | null;
 };
-type TeaserReport = { track: { title: string; artist?: string }; profile: { mood: string }; soundMap: { near: [number, number][]; you: [number, number] };
-  teaser?: { audioUrl: string; start: number; end: number; expiresAt?: string } };
+type TeaserReport = { track: { title: string }; teaser?: { audioUrl?: string; expiresAt?: string }; hook?: { preview?: { url?: string } } };
 const CNAME = (cc: string) => ({ FR: T('France'), IT: T('Italy'), ES: T('Spain') } as Record<string, string>)[cc];
 const x1 = (v: number) => v.toLocaleString(LOC(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -67,7 +67,7 @@ export function start() {
   let observeRail = () => {};
   const paint = () => {
     if (!current?.report) return;
-    Report.render($('report'), { pro: me?.plan !== 'free', report: current.report });
+    Report.render($('report'), { pro: me?.plan !== 'free', report: current.report, key: current.id });
     observeRail(); wireSinglePicker(); wireTeaser();
   };
 
@@ -427,22 +427,29 @@ export function start() {
     });
   }
 
-  // Teaser video (Pro uploads), recorded in the browser.
+  // Teaser video (Pro: an upload's hook window, or a link scan's 30-s preview), recorded in the browser.
   function wireTeaser() {
     const btn = document.querySelector<HTMLButtonElement>('[data-teaser-make]');
     if (!btn) return;
     const status = document.querySelector<HTMLElement>('[data-teaser-status]')!;
     btn.addEventListener('click', async () => {
-      btn.disabled = true; status.textContent = T('Loading your file…');
+      const inp = Report.teaserInput(), id = current?.id;
+      if (!inp || !id) return;
+      btn.disabled = true; status.textContent = inp.kind === 'link' ? T('Loading the preview…') : T('Loading your file…');
       try {
         let rep = current?.report as TeaserReport;
-        if (rep?.teaser?.expiresAt && Date.parse(rep.teaser.expiresAt) < Date.now() + 60e3) { await loadScan(); rep = current?.report as TeaserReport; } // signed URL lasts an hour
-        const t = rep.teaser!, w = Report.hookWindow() ?? t; // the window the artist chose in the hook finder, if any
+        // A link's preview URL is signed for minutes (Deezer), an upload's for an hour: ask for a fresh one without
+        // redrawing the report (the picture and the dragged hook window stay as they are).
+        if (inp.kind === 'link' || !rep.teaser?.expiresAt || Date.parse(rep.teaser.expiresAt) < Date.now() + 60e3) {
+          const s = await api.request<Scan>(`/artists/scans/${encodeURIComponent(id)}${topQuery()}`);
+          if (current?.id === id) current = s;
+          rep = s.report as TeaserReport;
+        }
+        const audioUrl = inp.kind === 'link' ? rep.hook?.preview?.url : rep.teaser?.audioUrl;
+        if (!audioUrl) throw new Error(inp.kind === 'link' ? T('We couldn’t load the preview. Reload the page and try again.') : T('We couldn’t load your file. Reload the page and try again.'));
         const { makeTeaser } = await import('./artists-teaser');
-        const { blob, ext } = await makeTeaser({
-          audioUrl: t.audioUrl, start: w.start, end: w.end, title: rep.track.title, artist: rep.track.artist ?? '',
-          mood: T(rep.profile.mood), near: rep.soundMap.near, you: rep.soundMap.you,
-        }, p => { status.textContent = T('Recording… {pct}%', { pct: Math.round(p * 100) }); });
+        const { blob, ext } = await makeTeaser({ audioUrl, start: inp.start, scene: inp.scene },
+          p => { status.textContent = T('Recording… {pct}%', { pct: Math.round(p * 100) }); });
         const a = document.createElement('a'), name = `${(rep.track.title || 'teaser').replace(/[^\w\- ]+/g, '').trim() || 'teaser'}-teaser.${ext}`;
         a.href = URL.createObjectURL(blob); a.download = name; a.className = 'btn line'; a.textContent = T('Download {fmt}', { fmt: ext.toUpperCase() });
         status.textContent = ''; status.parentElement?.querySelector('a[download]')?.remove(); status.parentElement?.insertBefore(a, status.nextSibling);

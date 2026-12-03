@@ -24,7 +24,7 @@ const SAMPLE = {
   profile: {
     real: true,
     mood: 'Warm', moodNote: 'what our audio model hears in the preview',
-    energy: 'High',
+    energy: 'High', energyPct: 81,              // more energetic than 81% (the teaser's flight: left/right)
     brightness: 0.76, brightnessPct: 78,        // brighter than 78% of analysed tracks
     bpm: 108, tempoPct: 21, tempoFeel: 'Laid-back mid-tempo', // faster than only 21%
     key: 'G major',
