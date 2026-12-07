@@ -165,6 +165,7 @@ const it: Record<string, string> = Object.fromEntries([
   [`Prices include VAT. For artists aged 18 and over. Payments handled by Paddle.com, our Merchant of Record.`, `Prezzi IVA inclusa. Per artisti dai 18 anni in su. Pagamenti gestiti da Paddle.com, il nostro Merchant of Record.`],
   [`Ambassadors get Pro free, for life`, `Gli Ambassador hanno Pro gratis, per sempre`],
   [`See MusicDude on Google Play`, `Vedi MusicDude su Google Play`],
+  [`See MusicDude on the App Store`, `Vedi MusicDude su App Store`],
   [`Post about MusicDude to your followers and we’ll give you Pro for free: the same 3 tracks a month.`, `Parla di MusicDude ai tuoi follower e ti diamo Pro gratis: gli stessi 3 brani al mese.`],
   [`Your post must be labelled as a paid partnership or #ad, because you get something in return. We approve every Ambassador by hand and may say no. “For life” means for as long as we run MusicDude for Artists. 18+ only.`, `Il tuo post deve essere segnalato come partnership retribuita o #ad, perché ricevi qualcosa in cambio. Approviamo ogni Ambassador a mano e possiamo dire di no. “Per sempre” vuol dire finché esiste MusicDude for Artists. Solo 18+.`],
   [`MusicDude for Artists sound card: a track on the sound map, its mood, tempo and strongest market`, `Sound card di MusicDude for Artists: un brano sulla mappa del suono, con mood, tempo e mercato più forte`],
