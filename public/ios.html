@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#080B12">
+  <title>MusicDude</title>
+  <!-- Landing for the iOS Meta ads (owner, 2026-12-09): moving, glowing stars, the pulsing logo, one App Store button. Mobile first. -->
+  <link rel="icon" href="/images/musicdude/logo.png">
+  <link rel="preload" href="/images/musicdude/logo.png" as="image">
+  <style>
+    @font-face { font-family: "Wix Madefor Display"; src: url("/fonts/musicdude/WixMadeforDisplay-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+    :root { --night: #080B12; --g2: #1951FC; --g5: #59C7FF; --paper: #F4F7FF; }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; background: var(--night); overflow: hidden; }
+    body { -webkit-tap-highlight-color: transparent; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+    main {
+      position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: clamp(2.5rem, 9vh, 4.5rem); padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+    }
+    .logo { width: min(44vw, 11rem); aspect-ratio: 1; border-radius: 23%; animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 1.5rem .2rem rgba(89, 199, 255, .35), 0 0 4rem 1rem rgba(25, 81, 252, .25); }
+      50% { transform: scale(1.06); box-shadow: 0 0 2.4rem .5rem rgba(89, 199, 255, .6), 0 0 6rem 2rem rgba(25, 81, 252, .4); }
+    }
+    .store {
+      display: inline-flex; align-items: center; gap: .8rem; padding: .95rem 1.9rem .95rem 1.5rem; border-radius: 1rem;
+      background: #000; color: #fff; border: 1.5px solid rgba(244, 247, 255, .55); text-decoration: none;
+      font: 700 1.45rem/1 "Wix Madefor Display", -apple-system, "Segoe UI", system-ui, sans-serif;
+      box-shadow: 0 0 2rem rgba(25, 81, 252, .35); transition: transform .15s;
+    }
+    .store:active { transform: scale(.97); }
+    .store svg { width: 1.9rem; height: 1.9rem; fill: #fff; flex: none; }
+    .store small { display: block; font: 400 .72rem/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; margin-bottom: .15rem; }
+    @media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <main>
+    <img class="logo" src="/images/musicdude/logo.png" alt="MusicDude">
+    <a class="store" id="store" href="https://apps.apple.com/app/apple-store/id6819865197?ct=meta-dec">
+      <svg viewBox="0 0 384 512" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+      <span><small>Download on the</small>App Store</span>
+    </a>
+  </main>
+  <script>
+    // App Store Connect campaign parameters: the ad link's ?pt=&ct= pass through to the button (ct defaults to meta-dec).
+    (() => {
+      const q = new URLSearchParams(location.search), a = document.getElementById('store'), u = new URL(a.href);
+      for (const k of ['pt', 'ct', 'mt']) { const v = q.get(k); if (v && /^[\w.-]{1,64}$/.test(v)) u.searchParams.set(k, v); }
+      a.href = u.toString();
+    })();
+    // Stars: three depths drifting upward, each twinkling with its own glow.
+    (() => {
+      const cv = document.getElementById('sky'), c = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const COLORS = ['244,247,255', '203,239,253', '151,221,255', '89,199,255', '242,196,109'];
+      let W, H, dpr, stars = [];
+      function size() {
+        dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+        cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const n = Math.round(Math.min(220, W * H / 2600));
+        stars = Array.from({ length: n }, () => {
+          const z = Math.random();
+          return { x: Math.random() * W, y: Math.random() * H, z, r: .5 + z * 1.6, v: 4 + z * 18, dx: (Math.random() - .5) * 3,
+                   ph: Math.random() * 6.28, sp: .6 + Math.random() * 1.8, col: COLORS[Math.random() < .08 ? 4 : Math.floor(Math.random() * 4)] };
+        });
+      }
+      function frame(ms) {
+        const t = ms / 1000; c.clearRect(0, 0, W, H);
+        const g = c.createRadialGradient(W / 2, H * .42, 0, W / 2, H * .42, Math.max(W, H) * .7);
+        g.addColorStop(0, 'rgba(16,59,143,.28)'); g.addColorStop(1, 'rgba(8,11,18,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        for (const s of stars) {
+          if (!still) { s.y -= s.v / 60; s.x += s.dx / 60; if (s.y < -6) { s.y = H + 6; s.x = Math.random() * W; } }
+          const a = .35 + .65 * (.5 + .5 * Math.sin(t * s.sp + s.ph)), R = s.r * 5;
+          const gl = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+          gl.addColorStop(0, `rgba(${s.col},${a})`); gl.addColorStop(.25, `rgba(${s.col},${a * .35})`); gl.addColorStop(1, `rgba(${s.col},0)`);
+          c.fillStyle = gl; c.beginPath(); c.arc(s.x, s.y, R, 0, 6.283); c.fill();
+        }
+        if (!still) requestAnimationFrame(frame);
+      }
+      addEventListener('resize', size); size(); requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
